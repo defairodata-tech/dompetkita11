@@ -1,0 +1,3532 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#131218" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DompetKita" />
+  <title>DompetKita — Family Wealth & Finance (sph project)</title>
+  <script>
+    // ========================================================================
+    // INJEKSI PWA MANIFEST & SERVICE WORKER OTOMATIS (AGAR BISA DIINSTAL DI CHROME)
+    // ========================================================================
+    (function setupPWA() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <defs>
+          <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#131218"/>
+            <stop offset="100%" stop-color="#6638D9"/>
+          </linearGradient>
+        </defs>
+        <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+        <rect x="96" y="148" width="320" height="224" rx="40" fill="none" stroke="#B5F22B" stroke-width="28"/>
+        <path d="M96 204h320" stroke="#B5F22B" stroke-width="24"/>
+        <rect x="312" y="236" width="104" height="64" rx="20" fill="#B5F22B"/>
+        <circle cx="348" cy="268" r="14" fill="#131218"/>
+      </svg>`;
+
+      const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+
+      const appleIcon = document.createElement('link');
+      appleIcon.rel = 'apple-touch-icon';
+      appleIcon.href = iconUrl;
+      document.head.appendChild(appleIcon);
+
+      const favIcon = document.createElement('link');
+      favIcon.rel = 'icon';
+      favIcon.type = 'image/svg+xml';
+      favIcon.href = iconUrl;
+      document.head.appendChild(favIcon);
+
+      const manifest = {
+        name: 'DompetKita - Keuangan Keluarga',
+        short_name: 'DompetKita',
+        description: 'Aplikasi Keuangan Keluarga Transparan (sph project)',
+        start_url: window.location.origin + '/',
+        scope: '/',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#131218',
+        theme_color: '#131218',
+        icons: [
+          { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      };
+
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      manifestLink.href = URL.createObjectURL(manifestBlob);
+      document.head.appendChild(manifestLink);
+
+      if ('serviceWorker' in navigator) {
+        const swCode = `
+          self.addEventListener('install', (e) => self.skipWaiting());
+          self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+          self.addEventListener('fetch', (e) => {
+            e.respondWith(fetch(e.request).catch(() => new Response('Offline')));
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(swBlob);
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      }
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #131218;
+      color: #F4F4F6;
+      -webkit-tap-highlight-color: transparent;
+      color-scheme: dark;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #131218;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #6638D9;
+      border-radius: 999px;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@18.3.1",
+        "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
+        "lucide-react": "https://esm.sh/lucide-react@0.454.0?deps=react@18.3.1",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+</head>
+<body class="bg-[#131218] text-white antialiased selection:bg-[#B5F22B] selection:text-[#131218]">
+  <div id="root"></div>
+
+  <script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useMemo } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { initializeApp } from 'firebase/app';
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'firebase/auth';
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot
+    } from 'firebase/firestore';
+    import {
+      Wallet,
+      Plus,
+      Check,
+      PieChart as PieChartIcon,
+      BarChart3,
+      Target,
+      Trash2,
+      ShieldCheck,
+      CreditCard,
+      Home,
+      X,
+      SlidersHorizontal,
+      History,
+      UserPlus,
+      ArrowUpRight,
+      ArrowDownLeft,
+      FileText,
+      FileSpreadsheet,
+      Users,
+      Calendar,
+      Filter,
+      Edit3,
+      ArrowRightLeft,
+      ChevronDown
+    } from 'lucide-react';
+
+    // ==========================================================================
+    // 1. KONFIGURASI FIREBASE & GOOGLE SHEETS
+    // ==========================================================================
+    const firebaseConfig = typeof __firebase_config !== 'undefined'
+      ? JSON.parse(__firebase_config)
+      : {
+          apiKey: "AIzaSyD1ZvvzZ_sPwvHWe5evnYMOw_txX1NcCZc",
+          authDomain: "dompetkita-keluarga.firebaseapp.com",
+          projectId: "dompetkita-keluarga",
+          storageBucket: "dompetkita-keluarga.firebasestorage.app",
+          messagingSenderId: "237701125843",
+          appId: "1:237701125843:web:7c27fc881416f2f9912626"
+        };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'dompet-kita-app';
+
+    const FIXED_ROOM_CODE = 'ARSFAMILY';
+    const FIXED_FAMILY_NAME = 'DompetKita';
+    const GOOGLE_SHEETS_WEBAPP_URL = "";
+
+    const LOCAL_DB_KEY = `dompetkita_local_${FIXED_ROOM_CODE}`;
+    const readLocalDB = () => {
+      try {
+        const raw = localStorage.getItem(LOCAL_DB_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
+      }
+    };
+    const writeLocalDB = (updater) => {
+      try {
+        const current = readLocalDB();
+        const next = updater(current);
+        localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(next));
+        window.dispatchEvent(new Event('dompetkita_local_sync'));
+      } catch (e) {
+        console.warn('Local storage write warning:', e);
+      }
+    };
+
+    // ==========================================================================
+    // 2. KONSTANTA & DATA REFERENSI
+    // ==========================================================================
+    const DEFAULT_MEMBERS = [
+      { id: 'Papa', nama: 'Papa', ikon: '👨', isPrimary: true, isDefault: true },
+      { id: 'Buna', nama: 'Buna', ikon: '👩', isPrimary: false, isDefault: true },
+      { id: 'Boy', nama: 'Boy', ikon: '🧒', isPrimary: false, isDefault: true }
+    ];
+
+    const KATEGORI_PENGELUARAN = [
+      { id: 'dapur', nama: 'Belanja Harian & Makan', warna: '#B5F22B', ikon: '🛒' },
+      { id: 'tagihan', nama: 'Tagihan & Utilitas', warna: '#6638D9', ikon: '⚡' },
+      { id: 'cicilan', nama: 'Cicilan / KPR / Kontrakan', warna: '#7CE8EA', ikon: '🏠' },
+      { id: 'hutang', nama: 'Hutang', warna: '#f43f5e', ikon: '💳' },
+      { id: 'orang_tua', nama: 'Orang Tua', warna: '#a855f7', ikon: '👴' },
+      { id: 'kuliah', nama: 'Kuliah', warna: '#38bdf8', ikon: '🎓' },
+      { id: 'transport', nama: 'Transportasi & Bensin', warna: '#fbbf24', ikon: '🚗' },
+      { id: 'anak', nama: 'Anak & Pendidikan', warna: '#ec4899', ikon: '👶' },
+      { id: 'hiburan', nama: 'Hiburan / Liburan / Fashion', warna: '#8b5cf6', ikon: '🛍️' },
+      { id: 'kesehatan', nama: 'Kesehatan & Obat', warna: '#34d399', ikon: '💊' },
+      { id: 'setor_tabungan', nama: 'Setor Tabungan', warna: '#2dd4bf', ikon: '👛' },
+      { id: 'lainnya_out', nama: 'Lain-lain', warna: '#94a3b8', ikon: '📦' }
+    ];
+
+    const KATEGORI_PEMASUKAN = [
+      { id: 'gaji', nama: 'Gaji Bulanan', warna: '#B5F22B', ikon: '💼' },
+      { id: 'bonus', nama: 'Bonus / THR', warna: '#7CE8EA', ikon: '🎁' },
+      { id: 'dari_papa', nama: 'Dari Papa', warna: '#6638D9', ikon: '👨' },
+      { id: 'dari_buna', nama: 'Dari Buna', warna: '#ec4899', ikon: '👩' },
+      { id: 'dari_boy', nama: 'Dari Boy', warna: '#fbbf24', ikon: '🧒' },
+      { id: 'usaha', nama: 'Hasil Usaha / Bisnis', warna: '#38bdf8', ikon: '🏪' },
+      { id: 'investasi', nama: 'Investasi / Dividen', warna: '#a855f7', ikon: '📈' },
+      { id: 'lainnya_in', nama: 'Lainnya', warna: '#94a3b8', ikon: '💰' }
+    ];
+
+    const buildMemberWallets = (memberKey, displayNama) => {
+      const slug = memberKey.toLowerCase().replace(/[^a-z0-9]/g, '_');
+      return [
+        { id: `saqu_${slug}`, nama: `Bank Saqu : ${displayNama}`, pemilik: memberKey, tipe: 'Bank', warna: 'bg-[#B5F22B] text-[#131218]' },
+        { id: `bca_${slug}`, nama: `Bank BCA : ${displayNama}`, pemilik: memberKey, tipe: 'Bank', warna: 'bg-[#6638D9] text-white' },
+        { id: `tunai_${slug}`, nama: `Tunai : ${displayNama}`, pemilik: memberKey, tipe: 'Tunai', warna: 'bg-[#2C2A38] text-white' },
+        { id: `gopay_${slug}`, nama: `Gopay : ${displayNama}`, pemilik: memberKey, tipe: 'E-Wallet', warna: 'bg-[#7CE8EA] text-[#131218]' },
+        { id: `shopee_${slug}`, nama: `Shopee : ${displayNama}`, pemilik: memberKey, tipe: 'E-Wallet', warna: 'bg-orange-500 text-white' }
+      ];
+    };
+
+    const formatRupiah = (angka) => {
+      if (isNaN(angka) || angka === null) return 'Rp 0';
+      return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      }).format(angka);
+    };
+
+    const formatRupiahRingkas = (angka) => {
+      if (angka >= 1000000000) return `Rp ${(angka / 1000000000).toFixed(1)}M`;
+      if (angka >= 1000000) return `Rp ${(angka / 1000000).toFixed(1)}jt`;
+      if (angka >= 1000) return `Rp ${(angka / 1000).toFixed(0)}rb`;
+      return `Rp ${angka}`;
+    };
+
+    const kirimKeGoogleSheets = async (payload) => {
+      if (!GOOGLE_SHEETS_WEBAPP_URL) return;
+      try {
+        await fetch(GOOGLE_SHEETS_WEBAPP_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+      } catch (err) {
+        console.error('Gagal sync ke Google Sheets:', err);
+      }
+    };
+
+    const catatLogAktivitas = async (roomCode, { aksi, pelakuNama, pelakuPeran, detail, nominal }) => {
+      const logEntry = {
+        aksi,
+        pelakuNama,
+        pelakuPeran,
+        detail,
+        nominal: Number(nominal) || 0,
+        waktuTeks: new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }),
+        timestamp: Date.now()
+      };
+      writeLocalDB((s) => ({
+        ...s,
+        logs: [{ id: `log_${Date.now()}`, ...logEntry }, ...(s.logs || [])]
+      }));
+      try {
+        await Promise.race([
+          addDoc(collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_logs`), logEntry),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('Log timeout')), 500))
+        ]);
+      } catch (err) {
+        console.warn('Log fallback to local:', err);
+      }
+    };
+
+    // ==========================================================================
+    // 3. KOMPONEN UTAMA APLIKASI
+    // ==========================================================================
+    function App() {
+      const [user, setUser] = useState(null);
+      const [authLoading, setAuthLoading] = useState(true);
+
+      const [activeRole, setActiveRole] = useState(() => {
+        try {
+          const saved = localStorage.getItem('dompetkita_active_role') || 'Papa';
+          return saved === 'Arsha' ? 'Boy' : saved;
+        } catch {
+          return 'Papa';
+        }
+      });
+
+      const [customMembers, setCustomMembers] = useState([]);
+      const [accountSettings, setAccountSettings] = useState({});
+      const [categorySettings, setCategorySettings] = useState({});
+      const [expandedWalletAccounts, setExpandedWalletAccounts] = useState(() => ({ Papa: true }));
+      const [transactions, setTransactions] = useState([]);
+      const [activityLogs, setActivityLogs] = useState([]);
+      const [budgets, setBudgets] = useState([]);
+      const [goals, setGoals] = useState([]);
+
+      const [activeTab, setActiveTab] = useState('dashboard');
+      const [txSubView, setTxSubView] = useState('riwayat');
+      const [selectedMonth, setSelectedMonth] = useState(() => {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      });
+      const [filterMember, setFilterMember] = useState('Semua');
+      const [filterType, setFilterType] = useState('Semua');
+      const [walletOwnerFilter, setWalletOwnerFilter] = useState('Semua');
+
+      const [showTxModal, setShowTxModal] = useState(false);
+      const [showBudgetModal, setShowBudgetModal] = useState(null);
+      const [showGoalModal, setShowGoalModal] = useState(null);
+      const [showSavingActionModal, setShowSavingActionModal] = useState(null);
+      const [showAdjustWalletModal, setShowAdjustWalletModal] = useState(null);
+      const [showAddMemberModal, setShowAddMemberModal] = useState(false);
+      const [showStatementModal, setShowStatementModal] = useState(false);
+      const [toastMessage, setToastMessage] = useState(null);
+
+      const showToast = (msg, type = 'success') => {
+        setToastMessage({ msg, type });
+        setTimeout(() => setToastMessage(null), 3500);
+      };
+
+      // Daftar semua account aktif
+      const allMembers = useMemo(() => {
+        const deletedDefaults = accountSettings.deletedDefaults || {};
+        const renamedDefaults = accountSettings.renamedDefaults || {};
+
+        const activeDefaults = DEFAULT_MEMBERS
+          .filter(m => m.isPrimary || !deletedDefaults[m.id])
+          .map(m => ({
+            ...m,
+            nama: renamedDefaults[m.id] || m.nama
+          }));
+
+        const extras = customMembers.map(m => ({
+          id: m.key || m.nama,
+          docId: m.id,
+          nama: m.nama,
+          ikon: m.ikon || '👤',
+          isPrimary: false,
+          isDefault: false
+        }));
+
+        return [...activeDefaults, ...extras];
+      }, [customMembers, accountSettings]);
+
+      const allWallets = useMemo(() => {
+        return allMembers.flatMap(m => buildMemberWallets(m.id, m.nama));
+      }, [allMembers]);
+
+      const expenseCategories = useMemo(() => {
+        const deleted = categorySettings.deletedExpense || {};
+        const renamed = categorySettings.renamedExpense || {};
+        const custom = Array.isArray(categorySettings.customExpense) ? categorySettings.customExpense : [];
+        const base = KATEGORI_PENGELUARAN
+          .filter(k => !deleted[k.id])
+          .map(k => ({ ...k, nama: renamed[k.id] || k.nama, isDefault: true }));
+        return [...base, ...custom.map(c => ({ ...c, isDefault: false }))];
+      }, [categorySettings]);
+
+      const incomeCategories = useMemo(() => {
+        const deleted = categorySettings.deletedIncome || {};
+        const renamed = categorySettings.renamedIncome || {};
+        const custom = Array.isArray(categorySettings.customIncome) ? categorySettings.customIncome : [];
+        const base = KATEGORI_PEMASUKAN
+          .filter(k => !deleted[k.id])
+          .map(k => ({ ...k, nama: renamed[k.id] || k.nama, isDefault: true }));
+        return [...base, ...custom.map(c => ({ ...c, isDefault: false }))];
+      }, [categorySettings]);
+
+      const saveCategorySettings = async (updaterFn) => {
+        const nextSettings = updaterFn(categorySettings || {});
+        setCategorySettings(nextSettings);
+        writeLocalDB((s) => ({ ...s, categorySettings: nextSettings }));
+        try {
+          const catSettingsRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${FIXED_ROOM_CODE}_settings`, 'categories');
+          await Promise.race([
+            setDoc(catSettingsRef, nextSettings, { merge: false }),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 500))
+          ]);
+        } catch (err) {
+          console.warn('Category settings sync fallback:', err);
+        }
+      };
+
+      const handleAddCategory = async (catType, nama, ikon = '🏷️') => {
+        const clean = nama.trim();
+        if (!clean) return;
+        const newCat = {
+          id: `custom_${catType}_${Date.now()}`,
+          nama: clean,
+          ikon: ikon || '🏷️',
+          warna: catType === 'pengeluaran' ? '#B5F22B' : '#7CE8EA',
+          isDefault: false
+        };
+        await saveCategorySettings((prev) => {
+          const key = catType === 'pengeluaran' ? 'customExpense' : 'customIncome';
+          return { ...prev, [key]: [...(prev[key] || []), newCat] };
+        });
+        showToast(`Kategori "${clean}" ditambahkan!`);
+        return newCat.id;
+      };
+
+      const handleRenameCategory = async (catType, catObj, newName) => {
+        const clean = newName.trim();
+        if (!clean) return;
+        await saveCategorySettings((prev) => {
+          if (catObj.isDefault) {
+            const key = catType === 'pengeluaran' ? 'renamedExpense' : 'renamedIncome';
+            return { ...prev, [key]: { ...(prev[key] || {}), [catObj.id]: clean } };
+          }
+          const key = catType === 'pengeluaran' ? 'customExpense' : 'customIncome';
+          return {
+            ...prev,
+            [key]: (prev[key] || []).map(c => c.id === catObj.id ? { ...c, nama: clean } : c)
+          };
+        });
+        showToast(`Kategori diubah menjadi "${clean}"`);
+      };
+
+      const handleDeleteCategory = async (catType, catObj) => {
+        await saveCategorySettings((prev) => {
+          if (catObj.isDefault) {
+            const key = catType === 'pengeluaran' ? 'deletedExpense' : 'deletedIncome';
+            return { ...prev, [key]: { ...(prev[key] || {}), [catObj.id]: true } };
+          }
+          const key = catType === 'pengeluaran' ? 'customExpense' : 'customIncome';
+          return {
+            ...prev,
+            [key]: (prev[key] || []).filter(c => c.id !== catObj.id)
+          };
+        });
+        showToast(`Kategori "${catObj.nama}" dihapus.`);
+      };
+
+      const getDisplayMemberName = (memberKey) => {
+        if (!memberKey || memberKey === 'Semua') return 'Semua Account';
+        const normalized = memberKey === 'Arsha' ? 'Boy' : memberKey;
+        const found = allMembers.find(m => m.id === normalized);
+        return found ? found.nama : normalized;
+      };
+
+      const isPrimaryPapa = activeRole === 'Papa';
+
+      const userProfile = useMemo(() => ({
+        nama: getDisplayMemberName(activeRole),
+        peran: activeRole,
+        roomCode: FIXED_ROOM_CODE
+      }), [activeRole, allMembers]);
+
+      // Autentikasi Firebase
+      useEffect(() => {
+        const initAuth = async () => {
+          try {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+              await signInAnonymously(auth);
+            }
+          } catch (err) {
+            console.warn('Firebase auth fallback to local mode:', err);
+            setAuthLoading(false);
+          }
+        };
+        initAuth();
+
+        const timeout = setTimeout(() => setAuthLoading(false), 2500);
+        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+          setUser(currentUser);
+          setAuthLoading(false);
+          clearTimeout(timeout);
+        });
+        return () => {
+          unsubscribe();
+          clearTimeout(timeout);
+        };
+      }, []);
+
+      // Sinkronisasi Real-time Firestore + Fallback Local Storage
+      useEffect(() => {
+        const roomCode = FIXED_ROOM_CODE;
+
+        const syncFromLocal = () => {
+          const local = readLocalDB();
+          if (local.settings) setAccountSettings(local.settings);
+          if (local.categorySettings) setCategorySettings(local.categorySettings);
+          if (Array.isArray(local.members)) setCustomMembers(local.members);
+          if (Array.isArray(local.transactions)) {
+            const sortedTx = [...local.transactions].sort(
+              (a, b) => new Date(b.tanggal) - new Date(a.tanggal) || (b.createdAt || 0) - (a.createdAt || 0)
+            );
+            setTransactions(sortedTx);
+          }
+          if (Array.isArray(local.logs)) {
+            setActivityLogs([...local.logs].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)));
+          }
+          if (Array.isArray(local.budgets)) setBudgets(local.budgets);
+          if (Array.isArray(local.goals) && local.goals.length > 0) {
+            setGoals(local.goals);
+          } else {
+            const defaultGoals = [
+              {
+                id: 'default_bibit',
+                nama: 'BIBIT',
+                subjudul: 'Investasi & Reksadana Keluarga',
+                targetNominal: 50000000,
+                terkumpulNominal: 0,
+                ikon: '🌱',
+                createdAt: Date.now()
+              },
+              {
+                id: 'default_saqu_tabungan',
+                nama: 'Bank Saqu (Tabungan)',
+                subjudul: 'Tabungan & Dana Darurat Keluarga',
+                targetNominal: 30000000,
+                terkumpulNominal: 0,
+                ikon: '🏦',
+                createdAt: Date.now() + 1
+              }
+            ];
+            writeLocalDB((s) => ({ ...s, goals: defaultGoals }));
+            setGoals(defaultGoals);
+          }
+        };
+
+        syncFromLocal();
+        window.addEventListener('dompetkita_local_sync', syncFromLocal);
+
+        if (!user) {
+          return () => window.removeEventListener('dompetkita_local_sync', syncFromLocal);
+        }
+
+        const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_settings`, 'accounts');
+        const unsubSettings = onSnapshot(settingsRef, (snap) => {
+          if (snap.exists()) {
+            setAccountSettings(snap.data());
+          }
+        }, (err) => console.warn('Settings sync fallback:', err));
+
+        const catSettingsRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_settings`, 'categories');
+        const unsubCatSettings = onSnapshot(catSettingsRef, (snap) => {
+          if (snap.exists()) {
+            setCategorySettings(snap.data());
+          }
+        }, (err) => console.warn('Category settings sync fallback:', err));
+
+        const membersColRef = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_members`);
+        const unsubMembers = onSnapshot(membersColRef, (snapshot) => {
+          const list = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+          list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          setCustomMembers(list);
+        }, (err) => console.warn('Members sync fallback:', err));
+
+        const txColRef = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_transactions`);
+        const unsubTx = onSnapshot(txColRef, (snapshot) => {
+          const list = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+          list.sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal) || (b.createdAt || 0) - (a.createdAt || 0));
+          setTransactions(list);
+        }, (err) => console.warn('Tx sync fallback:', err));
+
+        const logColRef = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_logs`);
+        const unsubLogs = onSnapshot(logColRef, (snapshot) => {
+          const list = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+          list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+          setActivityLogs(list);
+        }, (err) => console.warn('Logs sync fallback:', err));
+
+        const budgetColRef = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_budgets`);
+        const unsubBudgets = onSnapshot(budgetColRef, (snapshot) => {
+          setBudgets(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+        }, (err) => console.warn('Budgets sync fallback:', err));
+
+        const goalColRef = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_goals`);
+        const unsubGoals = onSnapshot(goalColRef, async (snapshot) => {
+          if (snapshot.empty) {
+            try {
+              await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_goals`, 'default_bibit'), {
+                nama: 'BIBIT',
+                subjudul: 'Investasi & Reksadana Keluarga',
+                targetNominal: 50000000,
+                terkumpulNominal: 0,
+                ikon: '🌱',
+                createdAt: Date.now()
+              });
+              await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_goals`, 'default_saqu_tabungan'), {
+                nama: 'Bank Saqu (Tabungan)',
+                subjudul: 'Tabungan & Dana Darurat Keluarga',
+                targetNominal: 30000000,
+                terkumpulNominal: 0,
+                ikon: '🏦',
+                createdAt: Date.now() + 1
+              });
+            } catch (e) {
+              console.warn('Goals seed fallback:', e);
+            }
+          } else {
+            const list = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+            list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+            setGoals(list);
+          }
+        }, (err) => console.warn('Goals sync fallback:', err));
+
+        return () => {
+          window.removeEventListener('dompetkita_local_sync', syncFromLocal);
+          unsubSettings();
+          unsubCatSettings();
+          unsubMembers();
+          unsubTx();
+          unsubLogs();
+          unsubBudgets();
+          unsubGoals();
+        };
+      }, [user]);
+
+      // Helper normalisasi ID lama (Arsha -> Boy)
+      const normalizeWalletId = (wId) => {
+        if (!wId) return wId;
+        return wId.replace('_arsha', '_boy');
+      };
+      const normalizeOwnerName = (name) => {
+        if (name === 'Arsha') return 'Boy';
+        return name;
+      };
+
+      // Ganti Account Aktif via Dropdown
+      const handleMemberSelectChange = (val) => {
+        if (val === '__MANAGE_ACCOUNTS__') {
+          if (isPrimaryPapa) setShowAddMemberModal(true);
+          return;
+        }
+        setFilterMember(val);
+        if (val !== 'Semua') {
+          setActiveRole(val);
+          try {
+            localStorage.setItem('dompetkita_active_role', val);
+          } catch {}
+          showToast(`Account aktif: ${getDisplayMemberName(val)}`);
+        }
+      };
+
+      // Rename Account (Khusus Papa)
+      const handleRenameMember = async (memberObj, newDisplayName) => {
+        const clean = newDisplayName.trim();
+        if (!clean || !isPrimaryPapa) return;
+        try {
+          if (memberObj.isDefault) {
+            const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${FIXED_ROOM_CODE}_settings`, 'accounts');
+            const currentRenamed = accountSettings.renamedDefaults || {};
+            const nextSettings = {
+              ...accountSettings,
+              renamedDefaults: {
+                ...currentRenamed,
+                [memberObj.id]: clean
+              }
+            };
+            writeLocalDB((s) => ({ ...s, settings: nextSettings }));
+            await Promise.race([
+              setDoc(settingsRef, nextSettings, { merge: true }),
+              new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 500))
+            ]).catch(() => {});
+          } else if (memberObj.docId) {
+            writeLocalDB((s) => ({
+              ...s,
+              members: (s.members || []).map(m => m.id === memberObj.docId ? { ...m, nama: clean } : m)
+            }));
+            await Promise.race([
+              updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${FIXED_ROOM_CODE}_members`, memberObj.docId), {
+                nama: clean
+              }),
+              new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 500))
+            ]).catch(() => {});
+          }
+          showToast(`Nama account diperbarui menjadi "${clean}"`);
+        } catch (err) {
+          console.error(err);
+          showToast('Gagal mengubah nama account.', 'error');
+        }
+      };
+
+      // Hapus Account Non-Utama (Khusus Papa)
+      const handleDeleteMember = async (memberObj) => {
+        if (!isPrimaryPapa || memberObj.isPrimary) return;
+        try {
+          if (memberObj.isDefault) {
+            const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${FIXED_ROOM_CODE}_settings`, 'accounts');
+            const currentDeleted = accountSettings.deletedDefaults || {};
+            const nextSettings = {
+              ...accountSettings,
+              deletedDefaults: {
+                ...currentDeleted,
+                [memberObj.id]: true
+              }
+            };
+            writeLocalDB((s) => ({ ...s, settings: nextSettings }));
+            await Promise.race([
+              setDoc(settingsRef, nextSettings, { merge: true }),
+              new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 500))
+            ]).catch(() => {});
+          } else if (memberObj.docId) {
+            writeLocalDB((s) => ({
+              ...s,
+              members: (s.members || []).filter(m => m.id !== memberObj.docId)
+            }));
+            await Promise.race([
+              deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${FIXED_ROOM_CODE}_members`, memberObj.docId)),
+              new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 500))
+            ]).catch(() => {});
+          }
+
+          if (filterMember === memberObj.id) setFilterMember('Semua');
+          if (activeRole === memberObj.id) setActiveRole('Papa');
+          showToast(`Account "${memberObj.nama}" berhasil dihapus.`);
+        } catch (err) {
+          console.error(err);
+          showToast('Gagal menghapus account.', 'error');
+        }
+      };
+
+      // Hapus Transaksi
+      const handleDeleteTransaction = async (tx) => {
+        try {
+          const uniqueTxId = String(tx.txId || tx.createdAt || '');
+          writeLocalDB((s) => ({
+            ...s,
+            transactions: (s.transactions || []).filter(item => item.id !== tx.id)
+          }));
+
+          if (!String(tx.id).startsWith('local_')) {
+            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${userProfile.roomCode}_transactions`, tx.id)).catch(() => {});
+          }
+
+          if ((tx.tipe === 'setor_tabungan' || tx.tipe === 'transfer_tabungan' || tx.kategoriId === 'setor_tabungan') && tx.goalId) {
+            const targetGoal = goals.find(g => g.id === tx.goalId);
+            if (targetGoal) {
+              const updatedTerkumpul = Math.max(0, (Number(targetGoal.terkumpulNominal) || 0) - (Number(tx.nominal) || 0));
+              writeLocalDB((s) => ({
+                ...s,
+                goals: (s.goals || []).map(g => g.id === tx.goalId ? { ...g, terkumpulNominal: updatedTerkumpul } : g)
+              }));
+              await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${userProfile.roomCode}_goals`, tx.goalId), {
+                terkumpulNominal: updatedTerkumpul
+              }).catch(() => {});
+            }
+          } else if (tx.tipe === 'payout_tabungan' && tx.goalId) {
+            const targetGoal = goals.find(g => g.id === tx.goalId);
+            if (targetGoal) {
+              const updatedTerkumpul = (Number(targetGoal.terkumpulNominal) || 0) + (Number(tx.nominal) || 0);
+              writeLocalDB((s) => ({
+                ...s,
+                goals: (s.goals || []).map(g => g.id === tx.goalId ? { ...g, terkumpulNominal: updatedTerkumpul } : g)
+              }));
+              await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${userProfile.roomCode}_goals`, tx.goalId), {
+                terkumpulNominal: updatedTerkumpul
+              }).catch(() => {});
+            }
+          }
+
+          await catatLogAktivitas(userProfile.roomCode, {
+            aksi: 'HAPUS',
+            pelakuNama: userProfile.nama,
+            pelakuPeran: userProfile.peran,
+            detail: `Menghapus ${tx.kategoriNama || tx.tipe} (${tx.dompetNama}, Tgl ${tx.tanggal})`,
+            nominal: Number(tx.nominal) || 0
+          });
+
+          kirimKeGoogleSheets({
+            action: 'delete',
+            txId: uniqueTxId,
+            createdAt: uniqueTxId,
+            olehNama: userProfile.nama,
+            olehPeran: userProfile.peran,
+            kategoriNama: tx.kategoriNama || '',
+            dompetNama: tx.dompetNama || '',
+            tanggal: tx.tanggal || '',
+            nominal: Number(tx.nominal) || 0
+          });
+
+          showToast(`Transaksi dihapus oleh ${userProfile.nama}`);
+        } catch (err) {
+          console.error(err);
+          showToast('Gagal menghapus transaksi.', 'error');
+        }
+      };
+
+      // ========================================================================
+      // KALKULASI DATA KEUANGAN
+      // ========================================================================
+      const txMatchesMember = (tx, memberFilter) => {
+        if (memberFilter === 'Semua') return true;
+        const wAsalId = normalizeWalletId(tx.dompetId);
+        const wTujuanId = normalizeWalletId(tx.dompetTujuanId);
+        const dompetAsal = allWallets.find(d => d.id === wAsalId);
+        const dompetTujuan = wTujuanId ? allWallets.find(d => d.id === wTujuanId) : null;
+        return (
+          normalizeOwnerName(tx.dicatatOlehPeran) === memberFilter ||
+          normalizeOwnerName(dompetAsal?.pemilik) === memberFilter ||
+          normalizeOwnerName(dompetTujuan?.pemilik) === memberFilter
+        );
+      };
+
+      const filteredTransactions = useMemo(() => {
+        return transactions.filter(tx => {
+          const matchMonth = tx.tanggal && tx.tanggal.startsWith(selectedMonth);
+          const matchMember = txMatchesMember(tx, filterMember);
+          const matchType =
+            filterType === 'Semua' ||
+            tx.tipe === filterType ||
+            (filterType === 'pengeluaran' && (tx.tipe === 'pengeluaran' || tx.tipe === 'setor_tabungan' || tx.tipe === 'transfer_tabungan')) ||
+            (filterType === 'pemasukan' && (tx.tipe === 'pemasukan' || tx.tipe === 'payout_tabungan'));
+          return matchMonth && matchMember && matchType;
+        });
+      }, [transactions, selectedMonth, filterMember, filterType, allWallets]);
+
+      const monthlySummary = useMemo(() => {
+        const allMonthTxs = transactions.filter(tx => tx.tanggal && tx.tanggal.startsWith(selectedMonth));
+        const perAnggota = {};
+        allMembers.forEach(m => {
+          perAnggota[m.id] = { pemasukan: 0, pengeluaran: 0 };
+        });
+
+        let totalPengeluaran = 0;
+        let totalPemasukan = 0;
+
+        allMonthTxs.forEach(tx => {
+          const nom = Number(tx.nominal) || 0;
+          const wAsalId = normalizeWalletId(tx.dompetId);
+          const dompetAsal = allWallets.find(d => d.id === wAsalId);
+          const pemilik = normalizeOwnerName(dompetAsal?.pemilik || tx.dicatatOlehPeran);
+
+          const isExpense = tx.tipe === 'pengeluaran' || tx.tipe === 'setor_tabungan' || tx.tipe === 'transfer_tabungan';
+          const isIncome = tx.tipe === 'pemasukan' || tx.tipe === 'payout_tabungan';
+
+          if (txMatchesMember(tx, filterMember)) {
+            if (isExpense) totalPengeluaran += nom;
+            if (isIncome) totalPemasukan += nom;
+          }
+
+          if (perAnggota[pemilik]) {
+            if (isIncome) perAnggota[pemilik].pemasukan += nom;
+            else if (isExpense) perAnggota[pemilik].pengeluaran += nom;
+          }
+        });
+
+        return { perAnggota, totalPengeluaran, totalPemasukan };
+      }, [transactions, selectedMonth, filterMember, allMembers, allWallets]);
+
+      const walletBalances = useMemo(() => {
+        const mapSaldo = {};
+        allWallets.forEach(d => { mapSaldo[d.id] = 0; });
+
+        transactions.forEach(tx => {
+          const nom = Number(tx.nominal) || 0;
+          const wAsalId = normalizeWalletId(tx.dompetId);
+          const wTujuanId = normalizeWalletId(tx.dompetTujuanId);
+
+          if (tx.tipe === 'pemasukan' || tx.tipe === 'payout_tabungan') {
+            mapSaldo[wAsalId] = (mapSaldo[wAsalId] || 0) + nom;
+          } else if (tx.tipe === 'pengeluaran' || tx.tipe === 'setor_tabungan' || tx.tipe === 'transfer_tabungan') {
+            mapSaldo[wAsalId] = (mapSaldo[wAsalId] || 0) - nom;
+          } else if (tx.tipe === 'transfer') {
+            mapSaldo[wAsalId] = (mapSaldo[wAsalId] || 0) - nom;
+            if (wTujuanId) mapSaldo[wTujuanId] = (mapSaldo[wTujuanId] || 0) + nom;
+          }
+        });
+
+        const saldoPerAnggota = {};
+        allMembers.forEach(m => {
+          saldoPerAnggota[m.id] = allWallets
+            .filter(d => d.pemilik === m.id)
+            .reduce((s, d) => s + (mapSaldo[d.id] || 0), 0);
+        });
+
+        const totalDompetKeseluruhan = Object.values(mapSaldo).reduce((a, b) => a + b, 0);
+        const totalTabunganTerpisah = goals.reduce((s, g) => s + (Number(g.terkumpulNominal) || 0), 0);
+
+        return { mapSaldo, saldoPerAnggota, totalDompetKeseluruhan, totalTabunganTerpisah };
+      }, [transactions, goals, allMembers, allWallets]);
+
+      // Ranking Kategori Pengeluaran (Terbesar ke Terkecil)
+      const categoryRanking = useMemo(() => {
+        const monthExp = transactions.filter(tx =>
+          (tx.tipe === 'pengeluaran' || tx.tipe === 'setor_tabungan' || tx.tipe === 'transfer_tabungan') &&
+          tx.tanggal?.startsWith(selectedMonth) &&
+          txMatchesMember(tx, filterMember)
+        );
+
+        const grouped = {};
+        let total = 0;
+
+        monthExp.forEach(tx => {
+          const nom = Number(tx.nominal) || 0;
+          const mappedKatId =
+            tx.kategoriId === 'makan'
+              ? 'dapur'
+              : (tx.tipe === 'setor_tabungan' || tx.tipe === 'transfer_tabungan')
+              ? 'setor_tabungan'
+              : tx.kategoriId;
+          grouped[mappedKatId] = (grouped[mappedKatId] || 0) + nom;
+          total += nom;
+        });
+
+        return expenseCategories
+          .map(kat => {
+            const val = grouped[kat.id] || 0;
+            const persen = total > 0 ? Math.round((val / total) * 100) : 0;
+            return { ...kat, value: val, persen };
+          })
+          .filter(item => item.value > 0)
+          .sort((a, b) => b.value - a.value);
+      }, [transactions, selectedMonth, filterMember, allWallets, expenseCategories]);
+
+      // Data Grafik Tren 6 Bulan
+      const monthlyTrendData = useMemo(() => {
+        const months = [];
+        const [yearStr, monthStr] = selectedMonth.split('-');
+        const baseDate = new Date(Number(yearStr), Number(monthStr) - 1, 1);
+
+        for (let i = 5; i >= 0; i--) {
+          const d = new Date(baseDate.getFullYear(), baseDate.getMonth() - i, 1);
+          const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          const label = d.toLocaleDateString('id-ID', { month: 'short', year: '2-digit' });
+
+          const monthTxs = transactions.filter(t =>
+            t.tanggal?.startsWith(ym) && txMatchesMember(t, filterMember)
+          );
+
+          const pem = monthTxs
+            .filter(t => t.tipe === 'pemasukan' || t.tipe === 'payout_tabungan')
+            .reduce((s, c) => s + Number(c.nominal || 0), 0);
+          const peng = monthTxs
+            .filter(t => t.tipe === 'pengeluaran' || t.tipe === 'setor_tabungan' || t.tipe === 'transfer_tabungan')
+            .reduce((s, c) => s + Number(c.nominal || 0), 0);
+
+          months.push({ bulan: label, Pemasukan: pem, Pengeluaran: peng });
+        }
+        return months;
+      }, [transactions, selectedMonth, filterMember, allWallets]);
+
+      // Progress Anggaran Bulanan
+      const budgetProgressList = useMemo(() => {
+        const monthExp = transactions.filter(tx =>
+          (tx.tipe === 'pengeluaran' || tx.tipe === 'setor_tabungan' || tx.tipe === 'transfer_tabungan') &&
+          tx.tanggal?.startsWith(selectedMonth)
+        );
+        return budgets.map(b => {
+          const kat = expenseCategories.find(k => k.id === b.kategoriId) || { nama: b.kategoriNama, ikon: '📦', warna: '#64748b' };
+          const terpakai = monthExp
+            .filter(t => (t.kategoriId === 'makan' ? 'dapur' : t.kategoriId) === b.kategoriId)
+            .reduce((sum, t) => sum + Number(t.nominal || 0), 0);
+          const batas = Number(b.batasNominal) || 1;
+          return {
+            ...b,
+            kategoriNama: kat.nama,
+            ikon: kat.ikon,
+            terpakai,
+            batas,
+            persen: Math.round((terpakai / batas) * 100)
+          };
+        });
+      }, [budgets, transactions, selectedMonth, expenseCategories]);
+
+      if (authLoading) {
+        return (
+          <div className="min-h-screen bg-[#131218] flex flex-col items-center justify-center p-4">
+            <div className="w-14 h-14 rounded-2xl bg-[#B5F22B] flex items-center justify-center text-[#131218] shadow-lg shadow-[#B5F22B]/30 animate-pulse mb-3">
+              <ShieldCheck className="w-7 h-7" />
+            </div>
+            <h2 className="text-base font-extrabold text-white tracking-tight">Memuat DompetKita...</h2>
+            <p className="text-xs text-[#7CE8EA] font-bold tracking-widest uppercase mt-1">sph project</p>
+          </div>
+        );
+      }
+
+      return (
+        <div className="min-h-screen bg-[#131218] text-white pb-28 md:pb-12">
+          {/* TOAST NOTIFIKASI */}
+          {toastMessage && (
+            <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-sm font-bold border ${
+              toastMessage.type === 'error'
+                ? 'bg-rose-600 text-white border-rose-500'
+                : 'bg-[#1D1C24] text-white border-[#B5F22B]/40'
+            }`}>
+              <Check className="w-4 h-4 text-[#B5F22B]" />
+              <span>{toastMessage.msg}</span>
+            </div>
+          )}
+
+          {/* ================================================================ */}
+          {/* TOP HEADER (OBSIDIAN #131218 + LIME #B5F22B + PURPLE #6638D9)   */}
+          {/* ================================================================ */}
+          <header className="bg-[#131218]/90 backdrop-blur-md text-white border-b border-white/10 sticky top-0 z-30">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#7CE8EA] flex items-center justify-center text-[#131218] shadow-sm font-extrabold">
+                  <Wallet className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium text-zinc-400 leading-none">
+                    Hello, <strong className="text-white">{userProfile.nama}!</strong>
+                  </p>
+                  <h1 className="font-extrabold text-white text-base sm:text-lg leading-tight tracking-tight mt-0.5">
+                    {FIXED_FAMILY_NAME}
+                  </h1>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 sm:gap-3">
+                <span className="text-[11px] font-extrabold tracking-widest uppercase text-[#B5F22B] bg-[#1D1C24] border border-white/10 px-3 py-1.5 rounded-full select-none">
+                  sph project
+                </span>
+
+                <button
+                  onClick={() => setShowTxModal(true)}
+                  className="hidden md:flex items-center gap-2 px-4 py-2 bg-[#B5F22B] hover:bg-[#a6e31e] text-[#131218] text-sm font-extrabold rounded-full shadow-sm transition-all"
+                >
+                  <Plus className="w-4 h-4" /> Catat Transaksi
+                </button>
+              </div>
+            </div>
+
+            {/* DESKTOP NAVIGATION & FILTER */}
+            <div className="hidden md:block border-t border-white/10 bg-[#1D1C24] text-white">
+              <div className="max-w-6xl mx-auto px-6 flex items-center justify-between">
+                <nav className="flex space-x-1">
+                  {[
+                    { id: 'dashboard', label: 'Ringkasan', icon: Home },
+                    { id: 'dompet', label: 'Dompet', icon: Wallet },
+                    { id: 'transaksi', label: 'Riwayat & Log', icon: CreditCard },
+                    { id: 'anggaran', label: 'Anggaran', icon: PieChartIcon },
+                    { id: 'tabungan', label: 'Tabungan', icon: Target },
+                    { id: 'analisis', label: 'Analisis', icon: BarChart3 }
+                  ].map(tab => {
+                    const Icon = tab.icon;
+                    return (
+                      <button
+                        key={tab.id}
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`flex items-center gap-2 px-4 py-3 text-sm font-bold border-b-2 transition-colors ${
+                          activeTab === tab.id
+                            ? 'border-[#B5F22B] text-[#B5F22B]'
+                            : 'border-transparent text-zinc-400 hover:text-white'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" /> {tab.label}
+                      </button>
+                    );
+                  })}
+                </nav>
+
+                <div className="flex items-center gap-2 py-1.5">
+                  <input
+                    type="month"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="text-xs font-bold bg-[#131218] border border-white/15 rounded-full px-3 py-1.5 text-white outline-none focus:border-[#B5F22B]"
+                  />
+                  <select
+                    value={filterMember}
+                    onChange={(e) => handleMemberSelectChange(e.target.value)}
+                    className="text-xs font-extrabold bg-[#6638D9] border border-[#6638D9] rounded-full px-3 py-1.5 text-white outline-none focus:border-[#B5F22B]"
+                  >
+                    <option value="Semua">Semua ({allMembers.map(m => m.nama).join(', ')})</option>
+                    {allMembers.map(m => (
+                      <option key={m.id} value={m.id}>{m.ikon} {m.nama}</option>
+                    ))}
+                    {isPrimaryPapa && (
+                      <option value="__MANAGE_ACCOUNTS__">⚙️ Kelola / Tambah Account...</option>
+                    )}
+                  </select>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          {/* MOBILE FILTER PILL BAR */}
+          <div className="md:hidden bg-[#131218] px-4 pt-3 pb-1 flex items-center gap-2">
+            <div className="flex items-center gap-1.5 flex-1 bg-[#1D1C24] border border-white/10 rounded-full px-2.5 py-1.5">
+              <span className="w-6 h-6 rounded-full bg-[#B5F22B] text-[#131218] flex items-center justify-center shrink-0">
+                <Calendar className="w-3.5 h-3.5" />
+              </span>
+              <input
+                type="month"
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="text-xs font-bold bg-transparent text-white w-full outline-none"
+              />
+            </div>
+            <div className="flex items-center gap-1.5 flex-1 bg-[#1D1C24] border border-white/10 rounded-full px-2.5 py-1.5">
+              <span className="w-6 h-6 rounded-full bg-[#6638D9] text-white flex items-center justify-center shrink-0">
+                <Filter className="w-3.5 h-3.5" />
+              </span>
+              <select
+                value={filterMember}
+                onChange={(e) => handleMemberSelectChange(e.target.value)}
+                className="text-xs font-extrabold bg-[#1D1C24] text-white w-full outline-none"
+              >
+                <option value="Semua">Semua Account</option>
+                {allMembers.map(m => (
+                  <option key={m.id} value={m.id}>{m.ikon} {m.nama}</option>
+                ))}
+                {isPrimaryPapa && (
+                  <option value="__MANAGE_ACCOUNTS__">⚙️ Kelola Account...</option>
+                )}
+              </select>
+            </div>
+          </div>
+
+          {/* ================================================================ */}
+          {/* MAIN CONTENT                                                     */}
+          {/* ================================================================ */}
+          <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-5">
+            {/* ============================================================== */}
+            {/* TAB 1: DASHBOARD RINGKASAN                                     */}
+            {/* ============================================================== */}
+            {activeTab === 'dashboard' && (
+              <div className="space-y-6">
+                {/* HERO CARD LIME */}
+                <div className="bg-[#B5F22B] rounded-[28px] p-5 sm:p-6 text-[#131218] shadow-xl">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-[#131218]/15">
+                    <div>
+                      <div className="flex items-center gap-2 text-[#131218]/75 text-xs font-extrabold uppercase tracking-wider">
+                        <Wallet className="w-4 h-4 text-[#131218]" />
+                        <span>Total Saldo Dompet Keseluruhan</span>
+                      </div>
+                      <div className="text-3xl sm:text-4xl font-extrabold mt-1.5 text-[#131218] tracking-tight">
+                        {formatRupiah(walletBalances.totalDompetKeseluruhan)}
+                      </div>
+                      <p className="text-xs text-[#131218]/80 mt-1 font-medium">
+                        Tabungan Terpisah (Tidak termasuk saldo di atas):{' '}
+                        <button
+                          onClick={() => setActiveTab('tabungan')}
+                          className="font-extrabold text-[#131218] underline hover:opacity-80"
+                        >
+                          {formatRupiah(walletBalances.totalTabunganTerpisah)}
+                        </button>
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={() => setShowStatementModal(true)}
+                        className="px-4 py-2.5 bg-[#131218]/10 hover:bg-[#131218]/20 text-[#131218] font-extrabold text-xs rounded-full flex items-center gap-2 transition-colors"
+                      >
+                        <FileText className="w-4 h-4" /> Rekening Koran
+                      </button>
+                      <button
+                        onClick={() => setShowTxModal(true)}
+                        className="px-4 py-2.5 bg-[#131218] hover:bg-[#23212c] text-[#B5F22B] font-extrabold text-xs rounded-full flex items-center gap-2 shadow-sm transition-colors"
+                      >
+                        <Plus className="w-4 h-4" /> Catat Transaksi
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* SALDO MASING-MASING ACCOUNT */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-5">
+                    {allMembers.map((anggota) => {
+                      const saldoAnggota = walletBalances.saldoPerAnggota[anggota.id] || 0;
+                      const isCurrentActive = activeRole === anggota.id;
+                      return (
+                        <div
+                          key={anggota.id}
+                          onClick={() => {
+                            setActiveRole(anggota.id);
+                            try {
+                              localStorage.setItem('dompetkita_active_role', anggota.id);
+                            } catch {}
+                            setWalletOwnerFilter(anggota.id);
+                            setExpandedWalletAccounts(prev => ({ ...prev, [anggota.id]: true }));
+                            setActiveTab('dompet');
+                          }}
+                          className={`p-4 rounded-2xl border cursor-pointer transition-all ${
+                            isCurrentActive
+                              ? 'border-[#131218] bg-[#131218] text-white shadow-md'
+                              : 'border-[#131218]/20 bg-[#131218]/10 hover:bg-[#131218]/15 text-[#131218]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-1">
+                            <span className={`text-xs font-extrabold uppercase flex items-center gap-1.5 ${
+                              isCurrentActive ? 'text-[#B5F22B]' : 'text-[#131218]'
+                            }`}>
+                              <span>{anggota.ikon}</span> Saldo {anggota.nama}
+                            </span>
+                            {isCurrentActive && (
+                              <span className="text-[10px] font-extrabold uppercase bg-[#6638D9] text-white px-2.5 py-0.5 rounded-full">
+                                Aktif
+                              </span>
+                            )}
+                          </div>
+                          <div className={`text-xl font-extrabold ${saldoAnggota < 0 ? 'text-rose-500' : isCurrentActive ? 'text-white' : 'text-[#131218]'}`}>
+                            {formatRupiah(saldoAnggota)}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* PENGELUARAN & PEMASUKAN PER ACCOUNT */}
+                <div className="bg-[#1D1C24] rounded-[28px] p-5 sm:p-6 border border-white/10">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                      <h2 className="font-extrabold text-white text-base">
+                        Pengeluaran & Pemasukan ({selectedMonth})
+                      </h2>
+                      <p className="text-xs text-zinc-400">
+                        {filterMember === 'Semua'
+                          ? 'Menampilkan ringkasan seluruh account keluarga'
+                          : `Filter aktif: Account ${getDisplayMemberName(filterMember)}`}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <span className="text-xs font-bold bg-[#B5F22B]/15 text-[#B5F22B] border border-[#B5F22B]/30 px-3 py-1 rounded-full">
+                        Masuk: <strong>+{formatRupiah(monthlySummary.totalPemasukan)}</strong>
+                      </span>
+                      <span className="text-xs font-bold bg-[#6638D9]/25 text-[#c4b5fd] border border-[#6638D9]/40 px-3 py-1 rounded-full">
+                        Keluar: <strong>-{formatRupiah(monthlySummary.totalPengeluaran)}</strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {allMembers
+                      .filter(a => filterMember === 'Semua' || a.id === filterMember)
+                      .map((anggota) => {
+                        const dataOrang = monthlySummary.perAnggota[anggota.id] || { pemasukan: 0, pengeluaran: 0 };
+                        const totalKeluarSemua = Object.values(monthlySummary.perAnggota).reduce((s, v) => s + v.pengeluaran, 0);
+                        const porsi = totalKeluarSemua > 0 ? Math.round((dataOrang.pengeluaran / totalKeluarSemua) * 100) : 0;
+
+                        return (
+                          <div
+                            key={anggota.id}
+                            onClick={() => handleMemberSelectChange(filterMember === anggota.id ? 'Semua' : anggota.id)}
+                            className={`p-4 rounded-2xl border cursor-pointer transition-all ${
+                              filterMember === anggota.id
+                                ? 'border-[#B5F22B] bg-[#B5F22B]/10'
+                                : 'border-white/10 bg-[#131218] hover:border-white/25'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-[#6638D9] text-white">
+                                {anggota.ikon} {anggota.nama}
+                              </span>
+                              <span className="text-xs font-bold text-zinc-400">{porsi}% keluar</span>
+                            </div>
+                            <div className="flex justify-between items-center text-xs mb-1.5">
+                              <span className="text-zinc-400">Pengeluaran</span>
+                              <span className="text-base font-extrabold text-[#c4b5fd]">{formatRupiah(dataOrang.pengeluaran)}</span>
+                            </div>
+                            <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                              <div className="h-full bg-[#6638D9]" style={{ width: `${porsi}%` }} />
+                            </div>
+                            <div className="flex justify-between text-xs mt-2">
+                              <span className="text-zinc-400">Pemasukan</span>
+                              <span className="font-bold text-[#B5F22B]">+{formatRupiah(dataOrang.pemasukan)}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+
+                {/* PENGELUARAN PER KATEGORI (TERBESAR KE TERKECIL) */}
+                <div className="bg-[#6638D9] rounded-[28px] p-5 sm:p-6 text-white shadow-xl">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h2 className="font-extrabold text-white text-base">
+                        Pengeluaran per Kategori ({selectedMonth})
+                      </h2>
+                      <p className="text-xs text-purple-200">
+                        Diurutkan otomatis dari pengeluaran terbesar ke terkecil
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab('analisis')}
+                      className="text-xs font-extrabold text-[#131218] bg-[#B5F22B] hover:bg-[#a6e31e] px-3 py-1.5 rounded-full transition-colors"
+                    >
+                      Lihat Grafik
+                    </button>
+                  </div>
+
+                  {categoryRanking.length === 0 ? (
+                    <p className="text-center text-sm text-purple-200 py-8">Belum ada pengeluaran pada bulan {selectedMonth}.</p>
+                  ) : (
+                    <div className="space-y-3.5">
+                      {categoryRanking.map((item, idx) => (
+                        <div key={item.id} className="space-y-1.5 bg-[#131218]/25 p-3 rounded-2xl border border-white/10">
+                          <div className="flex items-center justify-between text-xs sm:text-sm">
+                            <span className="font-bold text-white flex items-center gap-2">
+                              <span className="w-5 h-5 rounded-full bg-[#B5F22B] text-[#131218] text-[11px] font-extrabold flex items-center justify-center">
+                                {idx + 1}
+                              </span>
+                              <span>{item.ikon}</span>
+                              <span>{item.nama}</span>
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="font-extrabold text-[#B5F22B]">{formatRupiah(item.value)}</span>
+                              <span className="text-[11px] font-bold text-[#131218] bg-[#7CE8EA] px-2 py-0.5 rounded-full">
+                                {item.persen}%
+                              </span>
+                            </div>
+                          </div>
+                          <div className="w-full h-2 bg-black/30 rounded-full overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-500 bg-[#B5F22B]"
+                              style={{ width: `${item.persen}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB 2: DOMPET (DROPDOWN PER ACCOUNT)                           */}
+            {/* ============================================================== */}
+            {activeTab === 'dompet' && (
+              <div className="space-y-6">
+                <div className="bg-[#1D1C24] rounded-[28px] p-5 sm:p-6 border border-white/10 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-extrabold text-base text-white">Dompet & Rekening Aktif</h3>
+                      <p className="text-xs text-zinc-400">
+                        Klik bar masing-masing account untuk membuka/menutup daftar dompetnya.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1 bg-[#131218] p-1 rounded-full border border-white/10">
+                      <button
+                        onClick={() => setWalletOwnerFilter('Semua')}
+                        className={`px-3 py-1 rounded-full text-xs font-extrabold ${
+                          walletOwnerFilter === 'Semua' ? 'bg-[#B5F22B] text-[#131218]' : 'text-zinc-400'
+                        }`}
+                      >
+                        Semua
+                      </button>
+                      {allMembers.map((m) => (
+                        <button
+                          key={m.id}
+                          onClick={() => {
+                            setWalletOwnerFilter(m.id);
+                            setExpandedWalletAccounts(prev => ({ ...prev, [m.id]: true }));
+                          }}
+                          className={`px-3 py-1 rounded-full text-xs font-extrabold ${
+                            walletOwnerFilter === m.id ? 'bg-[#B5F22B] text-[#131218]' : 'text-zinc-400'
+                          }`}
+                        >
+                          {m.nama}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    {allMembers
+                      .filter(p => walletOwnerFilter === 'Semua' || p.id === walletOwnerFilter)
+                      .map((anggota) => {
+                        const isOpen = walletOwnerFilter !== 'Semua' ? true : Boolean(expandedWalletAccounts[anggota.id]);
+                        const memberWallets = allWallets.filter(d => d.pemilik === anggota.id);
+                        return (
+                          <div key={anggota.id} className="rounded-2xl border border-white/10 bg-[#131218]/60 overflow-hidden">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedWalletAccounts(prev => ({
+                                  ...prev,
+                                  [anggota.id]: !isOpen
+                                }))
+                              }
+                              className="w-full flex justify-between items-center bg-[#6638D9] hover:bg-[#5b2ec9] text-white px-4 py-3 text-xs font-extrabold transition-colors"
+                            >
+                              <span className="flex items-center gap-2">
+                                <span className="text-base">{anggota.ikon}</span>
+                                <span>Account {anggota.nama}</span>
+                                <span className="text-[10px] font-bold bg-black/25 px-2 py-0.5 rounded-full text-purple-100">
+                                  {memberWallets.length} Dompet
+                                </span>
+                              </span>
+                              <span className="flex items-center gap-2.5">
+                                <span className="text-[#B5F22B] text-xs sm:text-sm">
+                                  {formatRupiah(walletBalances.saldoPerAnggota[anggota.id] || 0)}
+                                </span>
+                                <ChevronDown className={`w-4 h-4 text-white transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+                              </span>
+                            </button>
+
+                            {isOpen && (
+                              <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                {memberWallets.map((dompet) => {
+                                  const saldo = walletBalances.mapSaldo[dompet.id] || 0;
+                                  return (
+                                    <div key={dompet.id} className="p-4 rounded-2xl border border-white/10 hover:border-[#B5F22B] bg-[#131218] flex items-center justify-between transition-all">
+                                      <div className="flex items-center gap-3 min-w-0">
+                                        <div className={`w-10 h-10 rounded-xl ${dompet.warna} flex items-center justify-center font-extrabold text-[11px] shrink-0`}>
+                                          {dompet.tipe === 'Bank' ? 'BANK' : dompet.tipe === 'Tunai' ? 'CASH' : 'PAY'}
+                                        </div>
+                                        <div className="min-w-0">
+                                          <p className="font-bold text-sm text-white truncate">{dompet.nama}</p>
+                                          <p className={`text-base font-extrabold ${saldo < 0 ? 'text-rose-400' : 'text-[#B5F22B]'}`}>
+                                            {formatRupiah(saldo)}
+                                          </p>
+                                        </div>
+                                      </div>
+                                      <button
+                                        onClick={() => setShowAdjustWalletModal({ ...dompet, currentSaldo: saldo })}
+                                        className="p-2 text-zinc-400 hover:text-[#131218] hover:bg-[#B5F22B] rounded-xl transition-colors"
+                                        title="Sesuaikan Saldo"
+                                      >
+                                        <SlidersHorizontal className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB 3: RIWAYAT TRANSAKSI & LOG AKTIVITAS                       */}
+            {/* ============================================================== */}
+            {activeTab === 'transaksi' && (
+              <div className="bg-[#1D1C24] rounded-[28px] p-5 sm:p-6 border border-white/10 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex gap-2 bg-[#131218] p-1 rounded-full border border-white/10">
+                    <button
+                      onClick={() => setTxSubView('riwayat')}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold ${
+                        txSubView === 'riwayat' ? 'bg-[#B5F22B] text-[#131218]' : 'text-zinc-400'
+                      }`}
+                    >
+                      Riwayat ({filteredTransactions.length})
+                    </button>
+                    <button
+                      onClick={() => setTxSubView('log')}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold flex items-center gap-1.5 ${
+                        txSubView === 'log' ? 'bg-[#6638D9] text-white' : 'text-zinc-400'
+                      }`}
+                    >
+                      <History className="w-3.5 h-3.5" /> Log ({activityLogs.length})
+                    </button>
+                  </div>
+
+                  {txSubView === 'riwayat' && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {[
+                        { id: 'Semua', label: 'Semua' },
+                        { id: 'pengeluaran', label: 'Keluar' },
+                        { id: 'pemasukan', label: 'Masuk' },
+                        { id: 'transfer', label: 'Transfer' }
+                      ].map(t => (
+                        <button
+                          key={t.id}
+                          onClick={() => setFilterType(t.id)}
+                          className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                            filterType === t.id ? 'bg-[#7CE8EA] text-[#131218]' : 'bg-[#131218] text-zinc-400'
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                      <button
+                        onClick={() => setShowStatementModal(true)}
+                        className="px-3 py-1 bg-[#B5F22B] text-[#131218] rounded-full text-xs font-extrabold flex items-center gap-1"
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5" /> Rekening Koran
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {txSubView === 'riwayat' ? (
+                  <div className="divide-y divide-white/10">
+                    {filteredTransactions.length === 0 ? (
+                      <p className="text-center text-sm text-zinc-500 py-10">Belum ada transaksi di bulan ini.</p>
+                    ) : (
+                      filteredTransactions.map((tx) => {
+                        const isIncome = tx.tipe === 'pemasukan' || tx.tipe === 'payout_tabungan';
+                        const isTransfer = tx.tipe === 'transfer';
+                        return (
+                          <div key={tx.id} className="py-3.5 flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="font-bold text-sm text-white truncate">
+                                {isTransfer
+                                  ? `Transfer: ${tx.dompetNama} → ${tx.dompetTujuanNama}`
+                                  : tx.kategoriNama}
+                              </p>
+                              <p className="text-xs text-zinc-400 truncate">
+                                {tx.tanggal} • {tx.dompetNama} • Oleh: <strong className="text-zinc-200">{getDisplayMemberName(tx.dicatatOlehPeran)}</strong>
+                                {tx.catatan ? ` • ${tx.catatan}` : ''}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-3 shrink-0">
+                              <span className={`font-extrabold text-sm ${
+                                isIncome
+                                  ? 'text-[#B5F22B]'
+                                  : isTransfer
+                                  ? 'text-[#7CE8EA]'
+                                  : 'text-[#c4b5fd]'
+                              }`}>
+                                {isIncome ? '+' : isTransfer ? '' : '-'}{formatRupiah(tx.nominal)}
+                              </span>
+                              <button
+                                onClick={() => handleDeleteTransaction(tx)}
+                                className="p-1.5 text-zinc-500 hover:text-rose-400 rounded-lg transition-colors"
+                                title="Hapus Transaksi"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-white/10">
+                    {activityLogs.length === 0 ? (
+                      <p className="text-center text-sm text-zinc-500 py-10">Belum ada aktivitas.</p>
+                    ) : (
+                      activityLogs.map((log) => (
+                        <div key={log.id} className="py-3 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${
+                              log.aksi === 'HAPUS'
+                                ? 'bg-rose-500/20 text-rose-300'
+                                : log.aksi === 'PAYOUT_TABUNGAN'
+                                ? 'bg-[#B5F22B]/20 text-[#B5F22B]'
+                                : 'bg-[#6638D9]/30 text-[#c4b5fd]'
+                            }`}>
+                              {log.aksi}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-white truncate">{log.detail}</p>
+                              <p className="text-[11px] text-zinc-400">
+                                Pelaku: <strong>{getDisplayMemberName(log.pelakuPeran)}</strong> • {log.waktuTeks}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="text-xs font-extrabold text-zinc-300 shrink-0">{formatRupiah(log.nominal)}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB 4: ANGGARAN BULANAN (BISA EDIT & DELETE)                   */}
+            {/* ============================================================== */}
+            {activeTab === 'anggaran' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="font-extrabold text-lg text-white">Anggaran Bulanan</h2>
+                    <p className="text-xs text-zinc-400">Atur, edit, atau hapus batas pengeluaran per kategori</p>
+                  </div>
+                  <button
+                    onClick={() => setShowBudgetModal('new')}
+                    className="px-4 py-2 bg-[#B5F22B] hover:bg-[#a6e31e] text-[#131218] text-xs font-extrabold rounded-full flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" /> Atur Anggaran
+                  </button>
+                </div>
+
+                {budgetProgressList.length === 0 ? (
+                  <div className="bg-[#1D1C24] rounded-[28px] p-10 text-center border border-white/10 text-zinc-500 text-sm">
+                    Belum ada anggaran diatur.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {budgetProgressList.map((b) => (
+                      <div key={b.id} className="bg-[#1D1C24] rounded-[28px] p-5 border border-white/10 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-sm text-white">{b.ikon} {b.kategoriNama}</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full ${
+                              b.persen >= 100
+                                ? 'bg-rose-500/20 text-rose-300'
+                                : b.persen >= 80
+                                ? 'bg-amber-500/20 text-amber-300'
+                                : 'bg-[#B5F22B]/20 text-[#B5F22B]'
+                            }`}>
+                              {b.persen}%
+                            </span>
+                            <button
+                              onClick={() => setShowBudgetModal(b)}
+                              className="p-1.5 text-zinc-400 hover:text-[#B5F22B] hover:bg-white/5 rounded-xl"
+                              title="Edit Anggaran"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={async () => {
+                                try {
+                                  await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${userProfile.roomCode}_budgets`, b.id));
+                                  showToast(`Anggaran ${b.kategoriNama} dihapus.`);
+                                } catch (err) {
+                                  console.error(err);
+                                }
+                              }}
+                              className="p-1.5 text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl"
+                              title="Hapus Anggaran"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                        <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${b.persen >= 100 ? 'bg-rose-500' : 'bg-[#B5F22B]'}`}
+                            style={{ width: `${Math.min(100, b.persen)}%` }}
+                          />
+                        </div>
+                        <div className="flex justify-between text-xs text-zinc-400">
+                          <span>Terpakai: <strong className="text-white">{formatRupiah(b.terpakai)}</strong></span>
+                          <span>Batas: <strong className="text-white">{formatRupiah(b.batas)}</strong></span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB 5: TABUNGAN (TERPISAH DARI SALDO DOMPET, RENAME, SETOR & PAYOUT) */}
+            {/* ============================================================== */}
+            {activeTab === 'tabungan' && (
+              <div className="space-y-4">
+                <div className="bg-[#6638D9] text-white rounded-[28px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-extrabold uppercase text-purple-200">Total Tabungan Terpisah</p>
+                    <p className="text-2xl sm:text-3xl font-extrabold text-[#B5F22B] mt-0.5">
+                      {formatRupiah(walletBalances.totalTabunganTerpisah)}
+                    </p>
+                    <p className="text-[11px] text-purple-100 mt-1">
+                      Setor tabungan dicatat sebagai pengeluaran dari dompet; Payout mencairkan tabungan kembali ke rekening Bank.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setShowGoalModal('new')}
+                    className="px-4 py-2.5 bg-[#B5F22B] hover:bg-[#a6e31e] text-[#131218] text-xs font-extrabold rounded-full flex items-center gap-1.5 self-start sm:self-center shrink-0"
+                  >
+                    <Plus className="w-4 h-4" /> Wadah Tabungan Baru
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {goals.map((g) => {
+                    const terkumpul = Number(g.terkumpulNominal) || 0;
+                    const persen = g.targetNominal > 0 ? Math.min(100, Math.round((terkumpul / g.targetNominal) * 100)) : 0;
+                    return (
+                      <div key={g.id} className="bg-[#1D1C24] rounded-[28px] p-5 border border-white/10 space-y-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="text-2xl">{g.ikon || '👛'}</span>
+                            <div className="min-w-0">
+                              <h3 className="font-extrabold text-base text-white truncate">{g.nama}</h3>
+                              {g.subjudul && <p className="text-xs text-zinc-400 truncate">{g.subjudul}</p>}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              onClick={() => setShowGoalModal(g)}
+                              className="p-1.5 text-zinc-400 hover:text-[#B5F22B] hover:bg-white/5 rounded-xl"
+                              title="Rename / Edit Tabungan"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={async () => {
+                                try {
+                                  await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${userProfile.roomCode}_goals`, g.id));
+                                  showToast(`Tabungan "${g.nama}" dihapus.`);
+                                } catch (err) {
+                                  console.error(err);
+                                }
+                              }}
+                              className="p-1.5 text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl"
+                              title="Hapus Tabungan"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
+                          <div className="h-full bg-[#B5F22B] rounded-full transition-all" style={{ width: `${persen}%` }} />
+                        </div>
+
+                        <div className="flex justify-between text-xs">
+                          <span className="font-extrabold text-[#B5F22B]">{formatRupiah(terkumpul)} ({persen}%)</span>
+                          <span className="text-zinc-400">Target: {formatRupiah(g.targetNominal)}</span>
+                        </div>
+
+                        {/* TOMBOL SETOR TABUNGAN & PAYOUT KE BANK */}
+                        <div className="grid grid-cols-2 gap-2.5 pt-1">
+                          <button
+                            onClick={() => setShowSavingActionModal({ goal: g, mode: 'setor' })}
+                            className="py-2.5 px-3 bg-[#B5F22B] hover:bg-[#a6e31e] text-[#131218] font-extrabold text-xs rounded-full flex items-center justify-center gap-1.5 transition-colors"
+                          >
+                            <ArrowUpRight className="w-4 h-4" /> Setor Tabungan
+                          </button>
+                          <button
+                            disabled={terkumpul <= 0}
+                            onClick={() => setShowSavingActionModal({ goal: g, mode: 'payout' })}
+                            className="py-2.5 px-3 bg-[#6638D9] hover:bg-[#572cc4] disabled:bg-white/5 disabled:text-zinc-500 text-white font-extrabold text-xs rounded-full flex items-center justify-center gap-1.5 transition-colors"
+                          >
+                            <ArrowDownLeft className="w-4 h-4" /> Payout ke Bank
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB 6: ANALISIS (GRAFIK DONUT & BAR CHART)                     */}
+            {/* ============================================================== */}
+            {activeTab === 'analisis' && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-[#1D1C24] rounded-[28px] p-5 sm:p-6 border border-white/10">
+                  <h3 className="font-extrabold text-base text-white mb-1">
+                    Distribusi Pengeluaran ({selectedMonth})
+                  </h3>
+                  <p className="text-xs text-zinc-400 mb-4">Urutan dari pengeluaran terbesar ke terkecil</p>
+
+                  {categoryRanking.length === 0 ? (
+                    <p className="text-sm text-zinc-500 py-12 text-center">Belum ada data pengeluaran bulan ini.</p>
+                  ) : (
+                    <div className="flex flex-col sm:flex-row items-center gap-6">
+                      <DonutCategoryChart data={categoryRanking} />
+                      <div className="w-full space-y-2 max-h-64 overflow-y-auto pr-1">
+                        {categoryRanking.map((item) => (
+                          <div key={item.id} className="flex items-center justify-between text-xs py-1 border-b border-white/10">
+                            <span className="flex items-center gap-2 font-bold text-white truncate">
+                              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.warna }} />
+                              <span className="truncate">{item.ikon} {item.nama}</span>
+                            </span>
+                            <span className="font-extrabold text-[#B5F22B] shrink-0 ml-2">
+                              {formatRupiahRingkas(item.value)} ({item.persen}%)
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-[#1D1C24] rounded-[28px] p-5 sm:p-6 border border-white/10">
+                  <div className="flex items-center justify-between mb-1">
+                    <h3 className="font-extrabold text-base text-white">Tren 6 Bulan Terakhir</h3>
+                    <div className="flex items-center gap-3 text-xs font-bold">
+                      <span className="flex items-center gap-1 text-[#B5F22B]">
+                        <span className="w-2.5 h-2.5 rounded-xs bg-[#B5F22B]" /> Masuk
+                      </span>
+                      <span className="flex items-center gap-1 text-[#c4b5fd]">
+                        <span className="w-2.5 h-2.5 rounded-xs bg-[#6638D9]" /> Keluar
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-xs text-zinc-400 mb-4">Perbandingan pemasukan dan pengeluaran bulanan</p>
+                  <SixMonthBarChart data={monthlyTrendData} />
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* FLOATING ACTION BUTTON MOBILE */}
+          <button
+            onClick={() => setShowTxModal(true)}
+            className="md:hidden fixed right-4 bottom-24 z-40 w-14 h-14 rounded-full bg-[#B5F22B] hover:bg-[#a6e31e] text-[#131218] border-2 border-[#131218] shadow-xl flex items-center justify-center active:scale-95 transition-transform"
+          >
+            <Plus className="w-7 h-7 stroke-[2.5]" />
+          </button>
+
+          {/* FLOATING GLASSMORPHISM PILL NAVIGATION MOBILE */}
+          <nav className="md:hidden fixed bottom-3 inset-x-3 bg-white/15 backdrop-blur-xl border border-white/20 rounded-full z-30 grid grid-cols-6 h-16 px-1.5 shadow-2xl">
+            {[
+              { id: 'dashboard', label: 'Beranda', icon: Home },
+              { id: 'dompet', label: 'Dompet', icon: Wallet },
+              { id: 'transaksi', label: 'Riwayat', icon: CreditCard },
+              { id: 'anggaran', label: 'Anggaran', icon: PieChartIcon },
+              { id: 'tabungan', label: 'Tabungan', icon: Target },
+              { id: 'analisis', label: 'Analisis', icon: BarChart3 }
+            ].map(tab => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold"
+                >
+                  <span className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
+                    isActive ? 'bg-[#B5F22B] text-[#131218] shadow-md' : 'text-white/80'
+                  }`}>
+                    <Icon className="w-4 h-4" />
+                  </span>
+                  <span className={isActive ? 'text-[#B5F22B]' : 'text-white/75'}>{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* ================================================================ */}
+          {/* MODALS                                                           */}
+          {/* ================================================================ */}
+          {showTxModal && (
+            <ModalTambahTransaksi
+              onClose={() => setShowTxModal(false)}
+              userProfile={userProfile}
+              allMembers={allMembers}
+              allWallets={allWallets}
+              walletBalances={walletBalances.mapSaldo}
+              expenseCategories={expenseCategories}
+              incomeCategories={incomeCategories}
+              onAddCategory={handleAddCategory}
+              onRenameCategory={handleRenameCategory}
+              onDeleteCategory={handleDeleteCategory}
+              onSuccess={(msg) => {
+                setShowTxModal(false);
+                showToast(msg);
+              }}
+            />
+          )}
+
+          {showAddMemberModal && isPrimaryPapa && (
+            <ModalTambahAnggota
+              onClose={() => setShowAddMemberModal(false)}
+              roomCode={userProfile.roomCode}
+              existingMembers={allMembers}
+              onRenameMember={handleRenameMember}
+              onDeleteMember={handleDeleteMember}
+              onSuccess={(newName) => {
+                setShowAddMemberModal(false);
+                setFilterMember(newName);
+                setActiveRole(newName);
+                try {
+                  localStorage.setItem('dompetkita_active_role', newName);
+                } catch {}
+                showToast(`Account "${newName}" ditambahkan!`);
+              }}
+            />
+          )}
+
+          {showStatementModal && (
+            <ModalRekeningKoran
+              onClose={() => setShowStatementModal(false)}
+              transactions={transactions}
+              allMembers={allMembers}
+              allWallets={allWallets}
+              normalizeWalletId={normalizeWalletId}
+              normalizeOwnerName={normalizeOwnerName}
+              onSuccess={(msg) => showToast(msg)}
+            />
+          )}
+
+          {showBudgetModal && (
+            <ModalTambahAnggaran
+              onClose={() => setShowBudgetModal(null)}
+              roomCode={userProfile.roomCode}
+              editingBudget={showBudgetModal === 'new' ? null : showBudgetModal}
+              expenseCategories={expenseCategories}
+              onSuccess={(msg) => {
+                setShowBudgetModal(null);
+                showToast(msg);
+              }}
+            />
+          )}
+
+          {showGoalModal && (
+            <ModalBuatTarget
+              onClose={() => setShowGoalModal(null)}
+              roomCode={userProfile.roomCode}
+              editingGoal={showGoalModal === 'new' ? null : showGoalModal}
+              onSuccess={(msg) => {
+                setShowGoalModal(null);
+                showToast(msg);
+              }}
+            />
+          )}
+
+          {showSavingActionModal && (
+            <ModalAksiTabungan
+              goal={showSavingActionModal.goal}
+              mode={showSavingActionModal.mode}
+              onClose={() => setShowSavingActionModal(null)}
+              userProfile={userProfile}
+              allWallets={allWallets}
+              walletBalances={walletBalances.mapSaldo}
+              onSuccess={(msg) => {
+                setShowSavingActionModal(null);
+                showToast(msg);
+              }}
+            />
+          )}
+
+          {showAdjustWalletModal && (
+            <ModalSesuaikanDompet
+              wallet={showAdjustWalletModal}
+              onClose={() => setShowAdjustWalletModal(null)}
+              userProfile={userProfile}
+              onSuccess={(msg) => {
+                setShowAdjustWalletModal(null);
+                showToast(msg);
+              }}
+            />
+          )}
+        </div>
+      );
+    }
+
+    // ==========================================================================
+    // KOMPONEN MODAL: TAMBAH TRANSAKSI (PENGELUARAN, PEMASUKAN, TRANSFER)
+    // ==========================================================================
+    function ModalTambahTransaksi({
+      onClose,
+      userProfile,
+      allMembers = [],
+      allWallets = [],
+      walletBalances = {},
+      expenseCategories = KATEGORI_PENGELUARAN,
+      incomeCategories = KATEGORI_PEMASUKAN,
+      onAddCategory,
+      onRenameCategory,
+      onDeleteCategory,
+      onSuccess
+    }) {
+      const [tipe, setTipe] = useState('pengeluaran');
+      const [kategoriId, setKategoriId] = useState(() => expenseCategories[0]?.id || 'dapur');
+      const [nominal, setNominal] = useState('');
+      const [manageCategories, setManageCategories] = useState(false);
+      const [newCatName, setNewCatName] = useState('');
+      const [newCatIcon, setNewCatIcon] = useState('🏷️');
+      const [renamingCatId, setRenamingCatId] = useState(null);
+      const [renameCatValue, setRenameCatValue] = useState('');
+
+      const ownWallets = useMemo(
+        () => allWallets.filter(w => w.pemilik === userProfile.peran),
+        [allWallets, userProfile.peran]
+      );
+
+      const [dompetId, setDompetId] = useState(() => ownWallets[0]?.id || '');
+      const [destOwnerId, setDestOwnerId] = useState(() => {
+        const other = allMembers.find(m => m.id !== userProfile.peran);
+        return other ? other.id : userProfile.peran;
+      });
+
+      const destOwnerWallets = useMemo(
+        () => allWallets.filter(w => w.pemilik === destOwnerId),
+        [allWallets, destOwnerId]
+      );
+
+      const [dompetTujuanId, setDompetTujuanId] = useState(() => destOwnerWallets[0]?.id || '');
+      const [tanggal, setTanggal] = useState(() => new Date().toISOString().split('T')[0]);
+      const [catatan, setCatatan] = useState('');
+      const [saving, setSaving] = useState(false);
+
+      useEffect(() => {
+        if (ownWallets.length > 0 && !ownWallets.some(w => w.id === dompetId)) {
+          setDompetId(ownWallets[0].id);
+        }
+      }, [ownWallets]);
+
+      useEffect(() => {
+        if (destOwnerWallets.length > 0 && !destOwnerWallets.some(w => w.id === dompetTujuanId)) {
+          setDompetTujuanId(destOwnerWallets[0].id);
+        }
+      }, [destOwnerWallets]);
+
+      const kategoriList = tipe === 'pengeluaran' ? expenseCategories : incomeCategories;
+
+      useEffect(() => {
+        if (tipe !== 'transfer' && kategoriList.length > 0 && !kategoriList.some(k => k.id === kategoriId)) {
+          setKategoriId(kategoriList[0].id);
+        }
+      }, [kategoriList, tipe]);
+
+      const handleTipeChange = (newTipe) => {
+        setTipe(newTipe);
+        setManageCategories(false);
+        setRenamingCatId(null);
+        if (newTipe === 'pengeluaran') setKategoriId(expenseCategories[0]?.id || 'dapur');
+        else if (newTipe === 'pemasukan') setKategoriId(incomeCategories[0]?.id || 'gaji');
+      };
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        const numNominal = Number(nominal.replace(/\D/g, ''));
+        if (!numNominal || numNominal <= 0) return;
+        if (tipe === 'transfer' && dompetId === dompetTujuanId) return;
+
+        setSaving(true);
+        try {
+          const katObj = kategoriList.find(k => k.id === kategoriId);
+          const dompetObj = allWallets.find(d => d.id === dompetId);
+          const dompetTujuanObj = tipe === 'transfer' ? allWallets.find(d => d.id === dompetTujuanId) : null;
+          const nowId = Date.now();
+          const katNama = tipe === 'transfer' ? 'Transfer Antar Dompet' : (katObj?.nama || 'Lainnya');
+
+          const dataTx = {
+            txId: String(nowId),
+            tipe,
+            kategoriId: tipe === 'transfer' ? 'transfer' : kategoriId,
+            kategoriNama: katNama,
+            nominal: numNominal,
+            dompetId,
+            dompetNama: dompetObj?.nama || 'Dompet',
+            pemilikDompet: userProfile.peran,
+            ...(tipe === 'transfer' && {
+              dompetTujuanId,
+              dompetTujuanNama: dompetTujuanObj?.nama || 'Dompet Tujuan',
+              pemilikDompetTujuan: dompetTujuanObj?.pemilik || destOwnerId
+            }),
+            tanggal,
+            catatan: catatan.trim(),
+            dicatatOlehNama: userProfile.nama,
+            dicatatOlehPeran: userProfile.peran,
+            createdAt: nowId
+          };
+
+          writeLocalDB((s) => ({
+            ...s,
+            transactions: [{ id: `local_${nowId}`, ...dataTx }, ...(s.transactions || [])]
+          }));
+
+          try {
+            const firestoreSavePromise = addDoc(
+              collection(db, 'artifacts', appId, 'public', 'data', `room_${userProfile.roomCode}_transactions`),
+              dataTx
+            );
+            await Promise.race([
+              firestoreSavePromise,
+              new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore save timeout')), 500))
+            ]);
+          } catch (fbErr) {
+            console.warn('Firestore save fallback to local:', fbErr);
+          }
+
+          await catatLogAktivitas(userProfile.roomCode, {
+            aksi: 'TAMBAH',
+            pelakuNama: userProfile.nama,
+            pelakuPeran: userProfile.peran,
+            detail: `${tipe.toUpperCase()}: ${katNama} (${dompetObj?.nama}${tipe === 'transfer' ? ` → ${dompetTujuanObj?.nama}` : ''})`,
+            nominal: numNominal
+          });
+
+          kirimKeGoogleSheets({ action: 'add', olehNama: userProfile.nama, olehPeran: userProfile.peran, ...dataTx });
+          setSaving(false);
+          onSuccess('Transaksi berhasil disimpan!');
+        } catch (err) {
+          console.error(err);
+          setSaving(false);
+        }
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-[#1D1C24] text-white rounded-t-[28px] sm:rounded-[28px] max-w-lg w-full p-6 shadow-2xl border border-white/10 max-h-[92vh] overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-extrabold text-lg text-white">Catat Transaksi ({userProfile.nama})</h3>
+                <p className="text-xs text-zinc-400">Menampilkan dompet milik <strong className="text-[#B5F22B]">{userProfile.nama}</strong></p>
+              </div>
+              <button onClick={onClose} className="p-1.5 text-zinc-400 hover:text-white rounded-xl"><X className="w-5 h-5" /></button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#131218] rounded-full border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => handleTipeChange('pengeluaran')}
+                  className={`py-2.5 text-xs sm:text-sm font-extrabold rounded-full transition-all ${
+                    tipe === 'pengeluaran' ? 'bg-[#B5F22B] text-[#131218]' : 'text-zinc-400'
+                  }`}
+                >
+                  Pengeluaran
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTipeChange('pemasukan')}
+                  className={`py-2.5 text-xs sm:text-sm font-extrabold rounded-full transition-all ${
+                    tipe === 'pemasukan' ? 'bg-[#6638D9] text-white' : 'text-zinc-400'
+                  }`}
+                >
+                  Pemasukan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTipeChange('transfer')}
+                  className={`py-2.5 text-xs sm:text-sm font-extrabold rounded-full transition-all flex items-center justify-center gap-1 ${
+                    tipe === 'transfer' ? 'bg-[#7CE8EA] text-[#131218]' : 'text-zinc-400'
+                  }`}
+                >
+                  <ArrowRightLeft className="w-3.5 h-3.5" /> Transfer
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-zinc-400 mb-1">Nominal (Rp)</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  placeholder="0"
+                  value={nominal ? Number(nominal.replace(/\D/g, '')).toLocaleString('id-ID') : ''}
+                  onChange={(e) => setNominal(e.target.value)}
+                  className="w-full px-4 py-3 rounded-2xl bg-[#131218] border border-white/15 text-xl font-extrabold text-[#B5F22B] outline-none focus:border-[#B5F22B]"
+                />
+              </div>
+
+              {tipe !== 'transfer' && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold uppercase text-zinc-400">
+                      Kategori {tipe === 'pengeluaran' ? 'Pengeluaran' : 'Pemasukan'}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setManageCategories(prev => !prev);
+                        setRenamingCatId(null);
+                      }}
+                      className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full border transition-colors flex items-center gap-1 ${
+                        manageCategories
+                          ? 'bg-[#B5F22B] text-[#131218] border-[#B5F22B]'
+                          : 'bg-[#131218] text-[#7CE8EA] border-white/15 hover:border-[#7CE8EA]'
+                      }`}
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      {manageCategories ? 'Selesai Kelola' : 'Tambah / Edit / Hapus'}
+                    </button>
+                  </div>
+
+                  {!manageCategories ? (
+                    <div className="grid grid-cols-3 gap-2 max-h-40 overflow-y-auto p-0.5">
+                      {kategoriList.map(kat => (
+                        <button
+                          key={kat.id}
+                          type="button"
+                          onClick={() => setKategoriId(kat.id)}
+                          className={`p-2 rounded-2xl border text-left transition-all flex flex-col gap-1 ${
+                            kategoriId === kat.id
+                              ? 'border-[#B5F22B] bg-[#B5F22B]/15 text-white font-extrabold'
+                              : 'border-white/10 bg-[#131218] text-zinc-300 hover:border-white/25'
+                          }`}
+                        >
+                          <span className="text-base">{kat.ikon}</span>
+                          <span className="text-[11px] leading-tight line-clamp-2">{kat.nama}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-3 rounded-2xl bg-[#131218] border border-white/15 space-y-3">
+                      <div className="space-y-2 pb-2.5 border-b border-white/10">
+                        <p className="text-[11px] font-extrabold uppercase text-[#B5F22B]">
+                          + Tambah Kategori {tipe === 'pengeluaran' ? 'Pengeluaran' : 'Pemasukan'}
+                        </p>
+                        <div className="flex gap-1.5">
+                          <select
+                            value={newCatIcon}
+                            onChange={(e) => setNewCatIcon(e.target.value)}
+                            className="px-2 py-2 rounded-xl bg-[#1D1C24] border border-white/15 text-sm outline-none"
+                          >
+                            {['🏷️', '🛒', '🧋', '💼', '🎁', '💰', '⚡', '🚗', '💊', '🎓', '🏠', '📦'].map(ic => (
+                              <option key={ic} value={ic}>{ic}</option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            placeholder="Nama kategori baru..."
+                            value={newCatName}
+                            onChange={(e) => setNewCatName(e.target.value)}
+                            className="flex-1 px-3 py-2 rounded-xl bg-[#1D1C24] border border-white/15 text-xs font-bold text-white outline-none focus:border-[#B5F22B]"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!newCatName.trim() || !onAddCategory) return;
+                              const createdId = await onAddCategory(tipe, newCatName, newCatIcon);
+                              if (createdId) setKategoriId(createdId);
+                              setNewCatName('');
+                            }}
+                            className="px-3 py-2 bg-[#B5F22B] text-[#131218] font-extrabold text-xs rounded-xl shrink-0"
+                          >
+                            Tambah
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="max-h-40 overflow-y-auto divide-y divide-white/10">
+                        {kategoriList.map(kat => (
+                          <div key={kat.id} className="py-2 flex items-center justify-between gap-2">
+                            {renamingCatId === kat.id ? (
+                              <div className="flex-1 flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={renameCatValue}
+                                  onChange={(e) => setRenameCatValue(e.target.value)}
+                                  className="flex-1 px-2.5 py-1 rounded-lg bg-[#1D1C24] border border-[#B5F22B] text-xs font-bold text-white outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (renameCatValue.trim() && onRenameCategory) {
+                                      await onRenameCategory(tipe, kat, renameCatValue);
+                                    }
+                                    setRenamingCatId(null);
+                                  }}
+                                  className="px-2.5 py-1 bg-[#B5F22B] text-[#131218] text-[11px] font-extrabold rounded-lg"
+                                >
+                                  Simpan
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setRenamingCatId(null)}
+                                  className="px-2 py-1 bg-white/10 text-zinc-300 text-[11px] font-bold rounded-lg"
+                                >
+                                  Batal
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <span className="text-xs font-bold text-white truncate flex items-center gap-1.5">
+                                  <span>{kat.ikon}</span>
+                                  <span className="truncate">{kat.nama}</span>
+                                </span>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRenamingCatId(kat.id);
+                                      setRenameCatValue(kat.nama);
+                                    }}
+                                    className="px-2 py-1 bg-[#6638D9]/30 hover:bg-[#6638D9]/50 text-[#c4b5fd] rounded-lg text-[11px] font-bold"
+                                  >
+                                    Rename
+                                  </button>
+                                  {kategoriList.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onDeleteCategory && onDeleteCategory(tipe, kat)}
+                                      className="p-1 text-rose-400 hover:bg-rose-500/20 rounded-lg"
+                                      title="Hapus Kategori"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-zinc-400 mb-1">
+                  {tipe === 'transfer' ? `Dari Dompet (${userProfile.nama})` : `Dompet (${userProfile.nama})`}
+                </label>
+                <select
+                  value={dompetId}
+                  onChange={(e) => setDompetId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#131218] border border-white/15 text-sm font-bold text-white outline-none focus:border-[#B5F22B]"
+                >
+                  {ownWallets.map(d => (
+                    <option key={d.id} value={d.id}>
+                      {d.nama} ({formatRupiah(walletBalances[d.id] || 0)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {tipe === 'transfer' && (
+                <div className="p-3.5 rounded-2xl bg-[#131218] border border-[#7CE8EA]/30 space-y-2.5">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-[#7CE8EA] mb-1">
+                      1. Pilih Account Tujuan Transfer
+                    </label>
+                    <select
+                      value={destOwnerId}
+                      onChange={(e) => setDestOwnerId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-[#1D1C24] border border-white/15 text-sm font-extrabold text-white outline-none focus:border-[#7CE8EA]"
+                    >
+                      {allMembers.map(m => (
+                        <option key={m.id} value={m.id}>
+                          {m.ikon} {m.nama} {m.id === userProfile.peran ? '(Dompet Sendiri)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-[#7CE8EA] mb-1">
+                      2. Pilih Rekening / Dompet Tujuan
+                    </label>
+                    <select
+                      value={dompetTujuanId}
+                      onChange={(e) => setDompetTujuanId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-[#1D1C24] border border-white/15 text-sm font-bold text-white outline-none focus:border-[#7CE8EA]"
+                    >
+                      {destOwnerWallets.map(d => (
+                        <option key={d.id} value={d.id}>
+                          {d.nama} ({formatRupiah(walletBalances[d.id] || 0)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {dompetId === dompetTujuanId && (
+                    <p className="text-xs font-semibold text-rose-400">
+                      Dompet asal dan dompet tujuan tidak boleh sama.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase text-zinc-400 mb-1">Tanggal</label>
+                  <input
+                    type="date"
+                    required
+                    value={tanggal}
+                    onChange={(e) => setTanggal(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-[#131218] border border-white/15 text-sm font-bold text-white outline-none focus:border-[#B5F22B]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-zinc-400 mb-1">Catatan (Opsional)</label>
+                  <input
+                    type="text"
+                    placeholder="Keterangan singkat..."
+                    value={catatan}
+                    onChange={(e) => setCatatan(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-[#131218] border border-white/15 text-sm text-white outline-none focus:border-[#B5F22B]"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={saving || (tipe === 'transfer' && dompetId === dompetTujuanId)}
+                className="w-full py-3.5 bg-[#B5F22B] hover:bg-[#a6e31e] disabled:bg-zinc-700 text-[#131218] disabled:text-zinc-400 font-extrabold rounded-full shadow-md"
+              >
+                {saving ? 'Menyimpan...' : 'Simpan Transaksi'}
+              </button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // ==========================================================================
+    // KOMPONEN MODAL: REKENING KORAN (EXPORT PDF & EXCEL HINGGA 1 TAHUN)
+    // ==========================================================================
+    function ModalRekeningKoran({ onClose, transactions = [], allMembers = [], allWallets = [], normalizeWalletId, normalizeOwnerName, onSuccess }) {
+      const today = new Date();
+      const oneYearAgo = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate());
+      const [startDate, setStartDate] = useState(() => {
+        const d = new Date(today.getFullYear(), today.getMonth(), 1);
+        return d.toISOString().split('T')[0];
+      });
+      const [endDate, setEndDate] = useState(() => today.toISOString().split('T')[0]);
+      const [selectedAccount, setSelectedAccount] = useState('Semua');
+
+      const minAllowedDate = oneYearAgo.toISOString().split('T')[0];
+      const maxAllowedDate = today.toISOString().split('T')[0];
+
+      const applyPreset = (monthsBack) => {
+        const end = new Date();
+        const start = new Date(end.getFullYear(), end.getMonth() - monthsBack, end.getDate());
+        setStartDate(start.toISOString().split('T')[0]);
+        setEndDate(end.toISOString().split('T')[0]);
+      };
+
+      const statementData = useMemo(() => {
+        const sorted = [...transactions].sort(
+          (a, b) => new Date(a.tanggal) - new Date(b.tanggal) || (a.createdAt || 0) - (b.createdAt || 0)
+        );
+
+        let openingBalance = 0;
+        const rows = [];
+        let totalCredit = 0;
+        let totalDebit = 0;
+
+        const belongsToAccount = (ownerKey) => {
+          if (selectedAccount === 'Semua') return true;
+          return normalizeOwnerName(ownerKey) === selectedAccount;
+        };
+
+        sorted.forEach(tx => {
+          const nom = Number(tx.nominal) || 0;
+          const wId = normalizeWalletId(tx.dompetId);
+          const wDestId = normalizeWalletId(tx.dompetTujuanId);
+          const asalWallet = allWallets.find(w => w.id === wId);
+          const tujuanWallet = wDestId ? allWallets.find(w => w.id === wDestId) : null;
+          const asalOwner = asalWallet?.pemilik || tx.pemilikDompet || tx.dicatatOlehPeran;
+          const tujuanOwner = tujuanWallet?.pemilik || tx.pemilikDompetTujuan;
+
+          let delta = 0;
+          let kredit = 0;
+          let debit = 0;
+
+          if (tx.tipe === 'pemasukan' || tx.tipe === 'payout_tabungan') {
+            if (belongsToAccount(asalOwner)) {
+              delta = nom;
+              kredit = nom;
+            }
+          } else if (tx.tipe === 'pengeluaran' || tx.tipe === 'setor_tabungan' || tx.tipe === 'transfer_tabungan') {
+            if (belongsToAccount(asalOwner)) {
+              delta = -nom;
+              debit = nom;
+            }
+          } else if (tx.tipe === 'transfer') {
+            const asalMatch = belongsToAccount(asalOwner);
+            const tujuanMatch = belongsToAccount(tujuanOwner);
+            if (asalMatch && !tujuanMatch) {
+              delta = -nom;
+              debit = nom;
+            } else if (!asalMatch && tujuanMatch) {
+              delta = nom;
+              kredit = nom;
+            } else if (asalMatch && tujuanMatch && selectedAccount !== 'Semua') {
+              kredit = 0;
+              debit = 0;
+              delta = 0;
+            }
+          }
+
+          if (tx.tanggal < startDate) {
+            openingBalance += delta;
+          } else if (tx.tanggal >= startDate && tx.tanggal <= endDate) {
+            if (kredit > 0 || debit > 0 || (tx.tipe === 'transfer' && (belongsToAccount(asalOwner) || belongsToAccount(tujuanOwner)))) {
+              totalCredit += kredit;
+              totalDebit += debit;
+              rows.push({
+                ...tx,
+                kredit,
+                debit,
+                delta
+              });
+            }
+          }
+        });
+
+        let running = openingBalance;
+        const rowsWithBalance = rows.map(r => {
+          running += r.delta;
+          return { ...r, saldoBerjalan: running };
+        });
+
+        return {
+          openingBalance,
+          closingBalance: running,
+          totalCredit,
+          totalDebit,
+          rows: rowsWithBalance
+        };
+      }, [transactions, startDate, endDate, selectedAccount, allWallets]);
+
+      const handleExportExcel = () => {
+        const escapeCSV = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+        const accountLabel = selectedAccount === 'Semua'
+          ? 'Semua Account Keluarga'
+          : (allMembers.find(m => m.id === selectedAccount)?.nama || selectedAccount);
+
+        const csvRows = [
+          [escapeCSV(`REKENING KORAN KEUANGAN - ${FIXED_FAMILY_NAME.toUpperCase()} (sph project)`)].join(','),
+          [escapeCSV('Pemilik Account'), escapeCSV(accountLabel)].join(','),
+          [escapeCSV('Periode Mutasi'), escapeCSV(`${startDate} s/d ${endDate}`)].join(','),
+          [escapeCSV('Saldo Awal'), statementData.openingBalance].join(','),
+          [escapeCSV('Total Kredit (Masuk)'), statementData.totalCredit].join(','),
+          [escapeCSV('Total Debit (Keluar)'), statementData.totalDebit].join(','),
+          [escapeCSV('Saldo Akhir'), statementData.closingBalance].join(','),
+          [],
+          ['Tanggal', 'Keterangan / Kategori', 'Dompet', 'Catatan', 'Kredit / Masuk (IDR)', 'Debit / Keluar (IDR)', 'Saldo Berjalan (IDR)'].map(escapeCSV).join(',')
+        ];
+
+        statementData.rows.forEach(r => {
+          const ket = r.tipe === 'transfer'
+            ? `Transfer: ${r.dompetNama} -> ${r.dompetTujuanNama}`
+            : (r.kategoriNama || r.tipe);
+          csvRows.push([
+            escapeCSV(r.tanggal),
+            escapeCSV(ket),
+            escapeCSV(r.dompetNama),
+            escapeCSV(r.catatan || '-'),
+            r.kredit,
+            r.debit,
+            r.saldoBerjalan
+          ].join(','));
+        });
+
+        const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `Rekening_Koran_${accountLabel.replace(/\s+/g, '_')}_${startDate}_${endDate}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        onSuccess('File Excel/CSV Rekening Koran berhasil diunduh!');
+      };
+
+      const handleExportPDF = () => {
+        const accountLabel = selectedAccount === 'Semua'
+          ? 'Semua Account Keluarga'
+          : (allMembers.find(m => m.id === selectedAccount)?.nama || selectedAccount);
+
+        const printWindow = window.open('', '_blank', 'width=960,height=720');
+        if (!printWindow) {
+          onSuccess('Izinkan pop-up browser untuk mencetak / simpan PDF.');
+          return;
+        }
+
+        const tableBody = statementData.rows.map(r => {
+          const ket = r.tipe === 'transfer'
+            ? `Transfer: ${r.dompetNama} &rarr; ${r.dompetTujuanNama}`
+            : (r.kategoriNama || r.tipe);
+          return `
+            <tr>
+              <td>${r.tanggal}</td>
+              <td><strong>${ket}</strong>${r.catatan ? `<br><small style="color:#64748b">${r.catatan}</small>` : ''}</td>
+              <td>${r.dompetNama || '-'}</td>
+              <td style="text-align:right;color:#0284c7;">${r.kredit > 0 ? formatRupiah(r.kredit) : '-'}</td>
+              <td style="text-align:right;color:#e11d48;">${r.debit > 0 ? formatRupiah(r.debit) : '-'}</td>
+              <td style="text-align:right;font-weight:700;">${formatRupiah(r.saldoBerjalan)}</td>
+            </tr>
+          `;
+        }).join('');
+
+        printWindow.document.write(`
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <title>Rekening Koran - ${accountLabel}</title>
+            <style>
+              body { font-family: Arial, sans-serif; color: #0f172a; padding: 28px; font-size: 12px; }
+              .header { display: flex; justify-content: space-between; border-bottom: 2px solid #1d4ed8; padding-bottom: 12px; margin-bottom: 16px; }
+              .title { font-size: 18px; font-weight: 800; color: #1e40af; }
+              .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+              .box { border: 1px solid #bfdbfe; background: #ffffff; padding: 10px; border-radius: 8px; }
+              .box small { display: block; color: #475569; font-size: 10px; text-transform: uppercase; }
+              .box strong { font-size: 14px; color: #0f172a; }
+              table { width: 100%; border-collapse: collapse; }
+              th { background: #1d4ed8; color: #fff; text-align: left; padding: 8px; font-size: 11px; }
+              td { border-bottom: 1px solid #e2e8f0; padding: 7px 8px; vertical-align: top; }
+              @media print { body { padding: 0; } }
+            </style>
+          </head>
+          <body>
+            <div class="header">
+              <div>
+                <div class="title">REKENING KORAN MUTASI KEUANGAN</div>
+                <div>${FIXED_FAMILY_NAME} &bull; Pemilik: <strong>${accountLabel}</strong></div>
+                <div>Periode: <strong>${startDate}</strong> s/d <strong>${endDate}</strong></div>
+              </div>
+              <div style="text-align:right;color:#1d4ed8;font-weight:700;">sph project</div>
+            </div>
+            <div class="summary">
+              <div class="box"><small>Saldo Awal</small><strong>${formatRupiah(statementData.openingBalance)}</strong></div>
+              <div class="box"><small>Total Kredit (Masuk)</small><strong style="color:#1d4ed8;">+${formatRupiah(statementData.totalCredit)}</strong></div>
+              <div class="box"><small>Total Debit (Keluar)</small><strong style="color:#e11d48;">-${formatRupiah(statementData.totalDebit)}</strong></div>
+              <div class="box"><small>Saldo Akhir</small><strong>${formatRupiah(statementData.closingBalance)}</strong></div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Keterangan Transaksi</th>
+                  <th>Dompet</th>
+                  <th style="text-align:right;">Kredit (+)</th>
+                  <th style="text-align:right;">Debit (-)</th>
+                  <th style="text-align:right;">Saldo</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${tableBody || '<tr><td colspan="6" style="text-align:center;padding:20px;">Tidak ada mutasi pada periode ini.</td></tr>'}
+              </tbody>
+            </table>
+            <script>window.onload = function() { window.print(); };<\/script>
+          </body>
+          </html>
+        `);
+        printWindow.document.close();
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[#1D1C24] text-white rounded-[28px] max-w-2xl w-full p-6 shadow-2xl border border-white/10 max-h-[92vh] overflow-y-auto space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-extrabold text-lg text-white flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-[#B5F22B]" /> Export Rekening Koran
+                </h3>
+                <p className="text-xs text-zinc-400">Tarik laporan mutasi keuangan hingga maksimal 1 tahun terakhir</p>
+              </div>
+              <button onClick={onClose} className="p-1.5 text-zinc-400 hover:text-white rounded-xl"><X className="w-5 h-5" /></button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => applyPreset(1)} className="px-3 py-1.5 bg-[#131218] hover:bg-white/10 text-white border border-white/15 rounded-full text-xs font-bold">
+                1 Bulan Terakhir
+              </button>
+              <button type="button" onClick={() => applyPreset(3)} className="px-3 py-1.5 bg-[#131218] hover:bg-white/10 text-white border border-white/15 rounded-full text-xs font-bold">
+                3 Bulan Terakhir
+              </button>
+              <button type="button" onClick={() => applyPreset(6)} className="px-3 py-1.5 bg-[#131218] hover:bg-white/10 text-white border border-white/15 rounded-full text-xs font-bold">
+                6 Bulan Terakhir
+              </button>
+              <button type="button" onClick={() => applyPreset(12)} className="px-3 py-1.5 bg-[#B5F22B] text-[#131218] rounded-full text-xs font-extrabold">
+                1 Tahun Penuh (Maks)
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-bold uppercase text-zinc-400 mb-1">Dari Tanggal</label>
+                <input
+                  type="date"
+                  min={minAllowedDate}
+                  max={endDate}
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-[#131218] border border-white/15 text-xs font-bold text-white outline-none focus:border-[#B5F22B]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase text-zinc-400 mb-1">Sampai Tanggal</label>
+                <input
+                  type="date"
+                  min={startDate}
+                  max={maxAllowedDate}
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-[#131218] border border-white/15 text-xs font-bold text-white outline-none focus:border-[#B5F22B]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase text-zinc-400 mb-1">Account</label>
+                <select
+                  value={selectedAccount}
+                  onChange={(e) => setSelectedAccount(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-[#131218] border border-white/15 text-xs font-bold text-white outline-none focus:border-[#B5F22B]"
+                >
+                  <option value="Semua">Semua Account</option>
+                  {allMembers.map(m => (
+                    <option key={m.id} value={m.id}>{m.ikon} {m.nama}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-[#131218] text-white p-3.5 rounded-2xl border border-white/10">
+              <div>
+                <span className="text-[10px] font-bold uppercase text-zinc-400">Saldo Awal</span>
+                <p className="text-xs sm:text-sm font-extrabold text-white">{formatRupiah(statementData.openingBalance)}</p>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-[#B5F22B]">Kredit (Masuk)</span>
+                <p className="text-xs sm:text-sm font-extrabold text-[#B5F22B]">+{formatRupiah(statementData.totalCredit)}</p>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-rose-400">Debit (Keluar)</span>
+                <p className="text-xs sm:text-sm font-extrabold text-rose-400">-{formatRupiah(statementData.totalDebit)}</p>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-[#7CE8EA]">Saldo Akhir</span>
+                <p className="text-xs sm:text-sm font-extrabold text-[#7CE8EA]">{formatRupiah(statementData.closingBalance)}</p>
+              </div>
+            </div>
+
+            <div className="max-h-56 overflow-y-auto border border-white/10 rounded-2xl">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#6638D9] text-white font-bold sticky top-0">
+                  <tr>
+                    <th className="p-2.5">Tanggal</th>
+                    <th className="p-2.5">Keterangan</th>
+                    <th className="p-2.5 text-right">Mutasi</th>
+                    <th className="p-2.5 text-right">Saldo</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10 bg-[#131218]">
+                  {statementData.rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="p-6 text-center text-zinc-500">Tidak ada mutasi pada rentang tanggal ini.</td>
+                    </tr>
+                  ) : (
+                    statementData.rows.map(r => (
+                      <tr key={r.id}>
+                        <td className="p-2.5 whitespace-nowrap text-zinc-400">{r.tanggal}</td>
+                        <td className="p-2.5 font-semibold text-white">
+                          {r.tipe === 'transfer' ? `Transfer: ${r.dompetNama} → ${r.dompetTujuanNama}` : r.kategoriNama}
+                        </td>
+                        <td className={`p-2.5 text-right font-extrabold whitespace-nowrap ${
+                          r.kredit > 0 ? 'text-[#B5F22B]' : r.debit > 0 ? 'text-rose-400' : 'text-zinc-400'
+                        }`}>
+                          {r.kredit > 0 ? `+${formatRupiah(r.kredit)}` : r.debit > 0 ? `-${formatRupiah(r.debit)}` : formatRupiah(r.nominal)}
+                        </td>
+                        <td className="p-2.5 text-right font-extrabold text-white whitespace-nowrap">
+                          {formatRupiah(r.saldoBerjalan)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handleExportPDF}
+                className="py-3 px-4 bg-[#B5F22B] hover:bg-[#a6e31e] text-[#131218] font-extrabold text-xs sm:text-sm rounded-full flex items-center justify-center gap-2 shadow-sm"
+              >
+                <FileText className="w-4 h-4" /> Export PDF (Cetak)
+              </button>
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                className="py-3 px-4 bg-[#6638D9] hover:bg-[#572cc4] text-white font-extrabold text-xs sm:text-sm rounded-full flex items-center justify-center gap-2"
+              >
+                <FileSpreadsheet className="w-4 h-4" /> Export Excel (.CSV)
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ==========================================================================
+    // KOMPONEN GRAFIK SVG INTERAKTIF (DONUT CHART & 6-MONTH BAR CHART)
+    // ==========================================================================
+    function DonutCategoryChart({ data = [] }) {
+      const total = data.reduce((sum, item) => sum + item.value, 0);
+      const radius = 64;
+      const circumference = 2 * Math.PI * radius;
+      let cumulativePercent = 0;
+
+      return (
+        <div className="relative w-44 h-44 shrink-0 flex items-center justify-center">
+          <svg viewBox="0 0 160 160" className="w-full h-full -rotate-90">
+            <circle cx="80" cy="80" r={radius} fill="transparent" stroke="#282633" strokeWidth="22" />
+            {data.map((item) => {
+              const pct = total > 0 ? item.value / total : 0;
+              const strokeDasharray = `${pct * circumference} ${circumference}`;
+              const strokeDashoffset = -cumulativePercent * circumference;
+              cumulativePercent += pct;
+              return (
+                <circle
+                  key={item.id}
+                  cx="80"
+                  cy="80"
+                  r={radius}
+                  fill="transparent"
+                  stroke={item.warna}
+                  strokeWidth="22"
+                  strokeDasharray={strokeDasharray}
+                  strokeDashoffset={strokeDashoffset}
+                />
+              );
+            })}
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+            <span className="text-[10px] font-bold uppercase text-zinc-400">Total Keluar</span>
+            <span className="text-xs font-extrabold text-white mt-0.5">{formatRupiahRingkas(total)}</span>
+          </div>
+        </div>
+      );
+    }
+
+    function SixMonthBarChart({ data = [] }) {
+      const maxVal = Math.max(
+        1,
+        ...data.flatMap(d => [d.Pemasukan || 0, d.Pengeluaran || 0])
+      );
+
+      return (
+        <div className="pt-4">
+          <div className="grid grid-cols-6 gap-2 sm:gap-4 items-end h-52 px-2 border-b border-white/10 pb-2">
+            {data.map((item) => {
+              const inHeight = Math.round(((item.Pemasukan || 0) / maxVal) * 100);
+              const outHeight = Math.round(((item.Pengeluaran || 0) / maxVal) * 100);
+              return (
+                <div key={item.bulan} className="flex flex-col items-center h-full justify-end group">
+                  <div className="flex items-end gap-1 sm:gap-1.5 w-full justify-center h-44">
+                    <div
+                      className="w-3.5 sm:w-5 bg-[#B5F22B] rounded-t-md transition-all duration-500 relative"
+                      style={{ height: `${Math.max(inHeight, item.Pemasukan > 0 ? 4 : 0)}%` }}
+                      title={`Pemasukan ${item.bulan}: ${formatRupiah(item.Pemasukan)}`}
+                    />
+                    <div
+                      className="w-3.5 sm:w-5 bg-[#6638D9] rounded-t-md transition-all duration-500 relative"
+                      style={{ height: `${Math.max(outHeight, item.Pengeluaran > 0 ? 4 : 0)}%` }}
+                      title={`Pengeluaran ${item.bulan}: ${formatRupiah(item.Pengeluaran)}`}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="grid grid-cols-6 gap-2 sm:gap-4 px-2 pt-2 text-center">
+            {data.map((item) => (
+              <div key={item.bulan} className="space-y-0.5">
+                <p className="text-[11px] font-bold text-white">{item.bulan}</p>
+                <p className="text-[9px] text-[#B5F22B] font-extrabold truncate">{formatRupiahRingkas(item.Pemasukan)}</p>
+                <p className="text-[9px] text-[#a78bfa] font-bold truncate">-{formatRupiahRingkas(item.Pengeluaran)}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // ==========================================================================
+    // MODAL: KELOLA / RENAME / TAMBAH / HAPUS ACCOUNT (KHUSUS PAPA)
+    // ==========================================================================
+    function ModalTambahAnggota({ onClose, roomCode, existingMembers, onRenameMember, onDeleteMember, onSuccess }) {
+      const [nama, setNama] = useState('');
+      const [ikon, setIkon] = useState('👤');
+      const [saving, setSaving] = useState(false);
+      const [renamingId, setRenamingId] = useState(null);
+      const [renameText, setRenameText] = useState('');
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        const cleanName = nama.trim();
+        if (!cleanName) return;
+        if (existingMembers.some(m => m.nama.toLowerCase() === cleanName.toLowerCase())) {
+          return;
+        }
+
+        setSaving(true);
+        try {
+          const newMember = {
+            key: cleanName,
+            nama: cleanName,
+            ikon,
+            createdAt: Date.now()
+          };
+          writeLocalDB((s) => ({
+            ...s,
+            members: [...(s.members || []), { id: `local_member_${Date.now()}`, ...newMember }]
+          }));
+          await Promise.race([
+            addDoc(collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_members`), newMember),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 500))
+          ]).catch(() => {});
+          onSuccess(cleanName);
+        } catch (err) {
+          console.error(err);
+        } finally {
+          setSaving(false);
+        }
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[#1D1C24] text-white rounded-[28px] max-w-md w-full p-6 shadow-2xl border border-white/10 max-h-[90vh] overflow-y-auto space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-extrabold text-lg text-white flex items-center gap-2">
+                  <Users className="w-5 h-5 text-[#B5F22B]" /> Kelola Account Keluarga
+                </h3>
+                <p className="text-xs text-zinc-400">Akses khusus account utama Papa</p>
+              </div>
+              <button onClick={onClose} className="p-1.5 text-zinc-400 hover:text-white rounded-xl"><X className="w-5 h-5" /></button>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-bold uppercase text-zinc-400">Daftar Account (Rename / Hapus)</label>
+              <div className="divide-y divide-white/10 border border-white/10 rounded-2xl overflow-hidden">
+                {existingMembers.map((m) => {
+                  const isEditingThis = renamingId === m.id;
+                  return (
+                    <div key={m.id} className="px-3.5 py-3 bg-[#131218] space-y-2">
+                      {isEditingThis ? (
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            autoFocus
+                            value={renameText}
+                            onChange={(e) => setRenameText(e.target.value)}
+                            className="flex-1 px-3 py-1.5 rounded-xl border border-white/15 bg-[#1D1C24] text-sm font-bold text-white outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (renameText.trim()) {
+                                await onRenameMember(m, renameText);
+                              }
+                              setRenamingId(null);
+                            }}
+                            className="px-3 py-1.5 bg-[#B5F22B] text-[#131218] text-xs font-extrabold rounded-full"
+                          >
+                            Simpan
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRenamingId(null)}
+                            className="px-2.5 py-1.5 bg-white/10 text-zinc-300 text-xs font-bold rounded-full"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="text-lg">{m.ikon}</span>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <p className="text-sm font-bold text-white truncate">{m.nama}</p>
+                                {m.isPrimary && (
+                                  <span className="text-[10px] font-extrabold text-[#131218] bg-[#B5F22B] px-2 py-0.5 rounded-full">
+                                    Utama
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-zinc-400">5 dompet (Saqu, BCA, Tunai, Gopay, Shopee)</p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRenamingId(m.id);
+                                setRenameText(m.nama);
+                              }}
+                              className="px-2.5 py-1.5 bg-[#6638D9]/25 hover:bg-[#6638D9]/40 text-[#c4b5fd] rounded-full text-xs font-bold flex items-center gap-1 transition-colors"
+                              title="Ubah Nama Account"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" /> Rename
+                            </button>
+
+                            {!m.isPrimary && (
+                              <button
+                                type="button"
+                                onClick={() => onDeleteMember(m)}
+                                className="px-2.5 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 rounded-full text-xs font-bold flex items-center gap-1 transition-colors"
+                                title="Hapus Account"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" /> Hapus
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-3 pt-3 border-t border-white/10">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase text-[#B5F22B]">
+                <UserPlus className="w-4 h-4" /> Tambah Account Baru
+              </div>
+              <p className="text-xs text-zinc-400">
+                Account baru otomatis mendapatkan 5 dompet mengikuti struktur account utama.
+              </p>
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-zinc-400 mb-1.5">Pilih Ikon</label>
+                <div className="flex gap-2 flex-wrap">
+                  {['👤', '👧', '👦', '👵', '👴', '🧑'].map(ic => (
+                    <button
+                      key={ic}
+                      type="button"
+                      onClick={() => setIkon(ic)}
+                      className={`w-10 h-10 rounded-xl text-lg flex items-center justify-center border ${
+                        ikon === ic ? 'border-[#B5F22B] bg-[#B5F22B]/20' : 'border-white/10 bg-[#131218]'
+                      }`}
+                    >
+                      {ic}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-zinc-400 mb-1.5">Nama Account</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Adik / Oma"
+                  value={nama}
+                  onChange={(e) => setNama(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-2xl bg-[#131218] border border-white/15 text-sm font-bold text-white outline-none focus:border-[#B5F22B]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={saving || !nama.trim()}
+                className="w-full py-3 bg-[#B5F22B] hover:bg-[#a6e31e] disabled:bg-zinc-700 text-[#131218] font-extrabold rounded-full"
+              >
+                {saving ? 'Menambahkan...' : 'Simpan Account Baru'}
+              </button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // ==========================================================================
+    // MODAL: AKSI TABUNGAN (SETOR DICATAT SEBAGAI PENGELUARAN / PAYOUT KE BANK)
+    // ==========================================================================
+    function ModalAksiTabungan({ goal, mode, onClose, userProfile, allWallets = [], walletBalances = {}, onSuccess }) {
+      const isSetor = mode === 'setor';
+      const [nominal, setNominal] = useState('');
+      const [saving, setSaving] = useState(false);
+
+      const availableWallets = useMemo(() => {
+        const owned = allWallets.filter(w => w.pemilik === userProfile.peran);
+        if (!isSetor) {
+          const banks = owned.filter(w => w.tipe === 'Bank');
+          return banks.length > 0 ? banks : owned;
+        }
+        return owned.length > 0 ? owned : allWallets;
+      }, [allWallets, userProfile.peran, isSetor]);
+
+      const [selectedWalletId, setSelectedWalletId] = useState(() => availableWallets[0]?.id || '');
+
+      useEffect(() => {
+        if (availableWallets.length > 0 && !availableWallets.some(w => w.id === selectedWalletId)) {
+          setSelectedWalletId(availableWallets[0].id);
+        }
+      }, [availableWallets]);
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        const num = Number(nominal.replace(/\D/g, ''));
+        if (!num || num <= 0) return;
+        if (!isSetor && num > (Number(goal.terkumpulNominal) || 0)) return;
+
+        setSaving(true);
+        try {
+          const walletObj = allWallets.find(w => w.id === selectedWalletId);
+          const todayStr = new Date().toISOString().split('T')[0];
+          const nowId = Date.now();
+
+          const newTerkumpul = isSetor
+            ? (Number(goal.terkumpulNominal) || 0) + num
+            : Math.max(0, (Number(goal.terkumpulNominal) || 0) - num);
+
+          writeLocalDB((s) => ({
+            ...s,
+            goals: (s.goals || []).map(g => g.id === goal.id ? { ...g, terkumpulNominal: newTerkumpul } : g)
+          }));
+
+          await Promise.race([
+            updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${userProfile.roomCode}_goals`, goal.id), {
+              terkumpulNominal: newTerkumpul
+            }),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 500))
+          ]).catch(() => {});
+
+          const tipeTx = isSetor ? 'pengeluaran' : 'payout_tabungan';
+          const katId = isSetor ? 'setor_tabungan' : 'payout_tabungan';
+          const katNama = isSetor
+            ? `Setor Tabungan (${goal.nama})`
+            : `Payout Tabungan (${goal.nama})`;
+
+          const dataTx = {
+            txId: String(nowId),
+            tipe: tipeTx,
+            kategoriId: katId,
+            kategoriNama: katNama,
+            nominal: num,
+            dompetId: selectedWalletId,
+            dompetNama: walletObj?.nama || 'Dompet',
+            pemilikDompet: userProfile.peran,
+            goalId: goal.id,
+            tanggal: todayStr,
+            catatan: isSetor
+              ? `Setoran pengeluaran dari ${walletObj?.nama} ke ${goal.nama}`
+              : `Pencairan ${goal.nama} ke ${walletObj?.nama}`,
+            dicatatOlehNama: userProfile.nama,
+            dicatatOlehPeran: userProfile.peran,
+            createdAt: nowId
+          };
+
+          writeLocalDB((s) => ({
+            ...s,
+            transactions: [{ id: `local_${nowId}`, ...dataTx }, ...(s.transactions || [])]
+          }));
+
+          await Promise.race([
+            addDoc(collection(db, 'artifacts', appId, 'public', 'data', `room_${userProfile.roomCode}_transactions`), dataTx),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 500))
+          ]).catch(() => {});
+
+          await catatLogAktivitas(userProfile.roomCode, {
+            aksi: isSetor ? 'SETOR_TABUNGAN' : 'PAYOUT_TABUNGAN',
+            pelakuNama: userProfile.nama,
+            pelakuPeran: userProfile.peran,
+            detail: `${katNama} (${walletObj?.nama})`,
+            nominal: num
+          });
+
+          kirimKeGoogleSheets({ action: 'add', olehNama: userProfile.nama, olehPeran: userProfile.peran, ...dataTx });
+
+          onSuccess(
+            isSetor
+              ? `Berhasil setor ${formatRupiah(num)} ke ${goal.nama} (tercatat sebagai pengeluaran).`
+              : `Berhasil payout ${formatRupiah(num)} dari ${goal.nama} ke ${walletObj?.nama}!`
+          );
+        } catch (err) {
+          console.error(err);
+        } finally {
+          setSaving(false);
+        }
+      };
+
+      const maxPayout = Number(goal.terkumpulNominal) || 0;
+      const numVal = Number(nominal.replace(/\D/g, '')) || 0;
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[#1D1C24] text-white rounded-[28px] max-w-md w-full p-6 shadow-2xl border border-white/10 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-extrabold text-lg text-white">
+                  {isSetor ? 'Setor ke Tabungan' : 'Payout Tabungan ke Bank'}
+                </h3>
+                <p className="text-xs text-zinc-400">
+                  {goal.ikon} <strong className="text-white">{goal.nama}</strong> • Saldo Tabungan: <strong className="text-[#B5F22B]">{formatRupiah(maxPayout)}</strong>
+                </p>
+              </div>
+              <button onClick={onClose} className="p-1.5 text-zinc-400 hover:text-white rounded-xl"><X className="w-5 h-5" /></button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold uppercase text-zinc-400 mb-1">
+                  {isSetor
+                    ? `Potong dari Dompet (${userProfile.nama})`
+                    : `Cairkan ke Bank (${userProfile.nama})`}
+                </label>
+                <select
+                  value={selectedWalletId}
+                  onChange={(e) => setSelectedWalletId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#131218] border border-white/15 text-sm font-bold text-white outline-none focus:border-[#B5F22B]"
+                >
+                  {availableWallets.map(w => (
+                    <option key={w.id} value={w.id}>
+                      {w.nama} ({formatRupiah(walletBalances[w.id] || 0)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-zinc-400 mb-1">
+                  Nominal {isSetor ? 'Setoran' : 'Payout'} (Rp)
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  autoFocus
+                  placeholder="0"
+                  value={nominal ? numVal.toLocaleString('id-ID') : ''}
+                  onChange={(e) => setNominal(e.target.value)}
+                  className="w-full px-4 py-3 rounded-2xl bg-[#131218] border border-white/15 text-xl font-extrabold text-[#B5F22B] outline-none focus:border-[#B5F22B]"
+                />
+                {!isSetor && numVal > maxPayout && (
+                  <p className="text-xs font-semibold text-rose-400 mt-1">
+                    Nominal payout melebihi saldo tabungan ({formatRupiah(maxPayout)}).
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={saving || numVal <= 0 || (!isSetor && numVal > maxPayout)}
+                className="w-full py-3 bg-[#B5F22B] hover:bg-[#a6e31e] disabled:bg-zinc-700 text-[#131218] font-extrabold rounded-full shadow-sm"
+              >
+                {saving
+                  ? 'Memproses...'
+                  : isSetor
+                  ? 'Konfirmasi Setor Tabungan'
+                  : 'Konfirmasi Payout ke Bank'}
+              </button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // ==========================================================================
+    // MODAL: SESUAIKAN SALDO DOMPET
+    // ==========================================================================
+    function ModalSesuaikanDompet({ wallet, onClose, userProfile, onSuccess }) {
+      const [saldoTarget, setSaldoTarget] = useState(String(wallet.currentSaldo || 0));
+      const [saving, setSaving] = useState(false);
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        const targetNum = Number(saldoTarget.replace(/\D/g, '')) || 0;
+        const selisih = targetNum - (Number(wallet.currentSaldo) || 0);
+        if (selisih === 0) {
+          onClose();
+          return;
+        }
+
+        setSaving(true);
+        try {
+          const todayStr = new Date().toISOString().split('T')[0];
+          const nowId = Date.now();
+          const dataTx = {
+            txId: String(nowId),
+            tipe: selisih > 0 ? 'pemasukan' : 'pengeluaran',
+            kategoriId: selisih > 0 ? 'lainnya_in' : 'lainnya_out',
+            kategoriNama: 'Penyesuaian Saldo',
+            nominal: Math.abs(selisih),
+            dompetId: wallet.id,
+            dompetNama: wallet.nama,
+            pemilikDompet: wallet.pemilik,
+            tanggal: todayStr,
+            catatan: `Penyesuaian saldo ${wallet.nama}`,
+            dicatatOlehNama: userProfile.nama,
+            dicatatOlehPeran: userProfile.peran,
+            createdAt: nowId
+          };
+          writeLocalDB((s) => ({
+            ...s,
+            transactions: [{ id: `local_${nowId}`, ...dataTx }, ...(s.transactions || [])]
+          }));
+          await Promise.race([
+            addDoc(collection(db, 'artifacts', appId, 'public', 'data', `room_${userProfile.roomCode}_transactions`), dataTx),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 500))
+          ]).catch(() => {});
+          onSuccess(`Saldo ${wallet.nama} disesuaikan menjadi ${formatRupiah(targetNum)}`);
+        } catch (err) {
+          console.error(err);
+        } finally {
+          setSaving(false);
+        }
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[#1D1C24] text-white rounded-[28px] max-w-sm w-full p-6 shadow-2xl border border-white/10 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-lg text-white">Sesuaikan Saldo</h3>
+              <button onClick={onClose} className="p-1.5 text-zinc-400 hover:text-white rounded-xl"><X className="w-5 h-5" /></button>
+            </div>
+            <p className="text-xs text-zinc-400">Atur saldo aktual untuk <strong className="text-[#7CE8EA]">{wallet.nama}</strong></p>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                autoFocus
+                value={saldoTarget ? Number(saldoTarget.replace(/\D/g, '')).toLocaleString('id-ID') : ''}
+                onChange={(e) => setSaldoTarget(e.target.value)}
+                className="w-full px-4 py-3 rounded-2xl bg-[#131218] border border-white/15 text-lg font-extrabold text-[#B5F22B] outline-none focus:border-[#B5F22B]"
+              />
+              <button type="submit" disabled={saving} className="w-full py-3 bg-[#B5F22B] hover:bg-[#a6e31e] text-[#131218] font-extrabold rounded-full">
+                {saving ? 'Menyimpan...' : 'Simpan Saldo Baru'}
+              </button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // ==========================================================================
+    // MODAL: TAMBAH / EDIT ANGGARAN BULANAN
+    // ==========================================================================
+    function ModalTambahAnggaran({ onClose, roomCode, editingBudget = null, expenseCategories = KATEGORI_PENGELUARAN, onSuccess }) {
+      const [kategoriId, setKategoriId] = useState(editingBudget ? editingBudget.kategoriId : (expenseCategories[0]?.id || 'dapur'));
+      const [batasNominal, setBatasNominal] = useState(editingBudget ? String(editingBudget.batasNominal || '') : '');
+      const [saving, setSaving] = useState(false);
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        const numBatas = Number(batasNominal.replace(/\D/g, ''));
+        if (!numBatas || numBatas <= 0) return;
+
+        setSaving(true);
+        try {
+          const katObj = expenseCategories.find(k => k.id === kategoriId);
+          const budgetData = {
+            kategoriId,
+            kategoriNama: katObj?.nama || editingBudget?.kategoriNama || 'Kategori',
+            batasNominal: numBatas,
+            updatedAt: Date.now()
+          };
+          writeLocalDB((s) => {
+            const list = s.budgets || [];
+            const exists = list.some(b => b.id === kategoriId || b.kategoriId === kategoriId);
+            return {
+              ...s,
+              budgets: exists
+                ? list.map(b => (b.id === kategoriId || b.kategoriId === kategoriId) ? { id: kategoriId, ...budgetData } : b)
+                : [...list, { id: kategoriId, ...budgetData }]
+            };
+          });
+          await Promise.race([
+            setDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_budgets`, kategoriId), budgetData),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 500))
+          ]).catch(() => {});
+          onSuccess(`Anggaran ${katObj?.nama || editingBudget?.kategoriNama} berhasil diperbarui!`);
+        } catch (err) {
+          console.error(err);
+        } finally {
+          setSaving(false);
+        }
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[#1D1C24] text-white rounded-[28px] max-w-md w-full p-6 shadow-2xl border border-white/10 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-lg text-white">
+                {editingBudget ? 'Edit Anggaran Bulanan' : 'Atur Anggaran Bulanan'}
+              </h3>
+              <button onClick={onClose} className="p-1.5 text-zinc-400 hover:text-white rounded-xl"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <select
+                value={kategoriId}
+                disabled={Boolean(editingBudget)}
+                onChange={(e) => setKategoriId(e.target.value)}
+                className="w-full px-3.5 py-3 rounded-2xl bg-[#131218] border border-white/15 disabled:opacity-60 text-sm font-bold text-white outline-none focus:border-[#B5F22B]"
+              >
+                {expenseCategories.map(k => (
+                  <option key={k.id} value={k.id}>{k.ikon} {k.nama}</option>
+                ))}
+              </select>
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                placeholder="Batas Maksimal (Rp)"
+                value={batasNominal ? Number(batasNominal.replace(/\D/g, '')).toLocaleString('id-ID') : ''}
+                onChange={(e) => setBatasNominal(e.target.value)}
+                className="w-full px-4 py-3 rounded-2xl bg-[#131218] border border-white/15 text-lg font-extrabold text-[#B5F22B] outline-none focus:border-[#B5F22B]"
+              />
+              <button type="submit" disabled={saving} className="w-full py-3 bg-[#B5F22B] hover:bg-[#a6e31e] text-[#131218] font-extrabold rounded-full">
+                {saving ? 'Menyimpan...' : editingBudget ? 'Simpan Perubahan Anggaran' : 'Simpan Anggaran'}
+              </button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // ==========================================================================
+    // MODAL: BUAT / RENAME / EDIT TARGET TABUNGAN
+    // ==========================================================================
+    function ModalBuatTarget({ onClose, roomCode, editingGoal = null, onSuccess }) {
+      const [nama, setNama] = useState(editingGoal ? editingGoal.nama || '' : '');
+      const [subjudul, setSubjudul] = useState(editingGoal ? editingGoal.subjudul || '' : '');
+      const [targetNominal, setTargetNominal] = useState(editingGoal ? String(editingGoal.targetNominal || '') : '');
+      const [ikon, setIkon] = useState(editingGoal ? editingGoal.ikon || '🌱' : '🌱');
+      const [saving, setSaving] = useState(false);
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        const numTarget = Number(targetNominal.replace(/\D/g, ''));
+        if (!nama.trim() || !numTarget) return;
+
+        setSaving(true);
+        try {
+          if (editingGoal && editingGoal.id) {
+            const updates = {
+              nama: nama.trim(),
+              subjudul: subjudul.trim(),
+              targetNominal: numTarget,
+              ikon,
+              updatedAt: Date.now()
+            };
+            writeLocalDB((s) => ({
+              ...s,
+              goals: (s.goals || []).map(g => g.id === editingGoal.id ? { ...g, ...updates } : g)
+            }));
+            await Promise.race([
+              updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_goals`, editingGoal.id), updates),
+              new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 500))
+            ]).catch(() => {});
+            onSuccess(`Tabungan "${nama.trim()}" berhasil diperbarui!`);
+          } else {
+            const newGoal = {
+              nama: nama.trim(),
+              subjudul: subjudul.trim(),
+              targetNominal: numTarget,
+              terkumpulNominal: 0,
+              ikon,
+              createdAt: Date.now()
+            };
+            writeLocalDB((s) => ({
+              ...s,
+              goals: [...(s.goals || []), { id: `local_goal_${Date.now()}`, ...newGoal }]
+            }));
+            await Promise.race([
+              addDoc(collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_goals`), newGoal),
+              new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 500))
+            ]).catch(() => {});
+            onSuccess('Wadah tabungan baru berhasil dibuat!');
+          }
+        } catch (err) {
+          console.error(err);
+        } finally {
+          setSaving(false);
+        }
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[#1D1C24] text-white rounded-[28px] max-w-md w-full p-6 shadow-2xl border border-white/10 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-lg text-white">
+                {editingGoal ? 'Rename & Edit Target Tabungan' : 'Wadah Tabungan Baru'}
+              </h3>
+              <button onClick={onClose} className="p-1.5 text-zinc-400 hover:text-white rounded-xl"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <div className="flex gap-2 flex-wrap">
+                {['🌱', '🏦', '🏠', '🛡️', '✈️', '🎓', '🚗', '🕌'].map(ic => (
+                  <button
+                    key={ic}
+                    type="button"
+                    onClick={() => setIkon(ic)}
+                    className={`w-10 h-10 rounded-xl text-lg flex items-center justify-center border ${
+                      ikon === ic ? 'border-[#B5F22B] bg-[#B5F22B]/20' : 'border-white/10 bg-[#131218]'
+                    }`}
+                  >
+                    {ic}
+                  </button>
+                ))}
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase text-zinc-400 mb-1">Nama Tabungan</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Nama Tabungan (misal: BIBIT / Emas)"
+                  value={nama}
+                  onChange={(e) => setNama(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-2xl bg-[#131218] border border-white/15 text-sm font-bold text-white outline-none focus:border-[#B5F22B]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase text-zinc-400 mb-1">Keterangan (Opsional)</label>
+                <input
+                  type="text"
+                  placeholder="Keterangan singkat"
+                  value={subjudul}
+                  onChange={(e) => setSubjudul(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-2xl bg-[#131218] border border-white/15 text-sm text-white outline-none focus:border-[#B5F22B]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase text-zinc-400 mb-1">Target Nominal (Rp)</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  placeholder="Target Nominal (Rp)"
+                  value={targetNominal ? Number(targetNominal.replace(/\D/g, '')).toLocaleString('id-ID') : ''}
+                  onChange={(e) => setTargetNominal(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-2xl bg-[#131218] border border-white/15 text-base font-extrabold text-[#B5F22B] outline-none focus:border-[#B5F22B]"
+                />
+              </div>
+              <button type="submit" disabled={saving} className="w-full py-3 bg-[#B5F22B] hover:bg-[#a6e31e] text-[#131218] font-extrabold rounded-full">
+                {saving ? 'Menyimpan...' : editingGoal ? 'Simpan Perubahan Tabungan' : 'Simpan Tabungan'}
+              </button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    const root = createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
